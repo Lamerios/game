@@ -65,7 +65,7 @@ track('menu', 'menu.pick', { game: 'snake' });      // разовое событ
 | app | app.error | msg, src | ошибка JavaScript |
 | app | voice.fallback | clip, reason (no_clip / no_audio / load_failed) | реплика сказана голосом браузера (раз на клип за запуск) |
 | menu | menu.open | first | показано главное меню |
-| menu | menu.pick | game | выбрана игра |
+| menu | menu.pick | game, tip, via | выбрана игра; tip = это был совет Румба, via = tap / key (клавиатура, геймпад, пульт) |
 | parent | parent.gate | ok | пример для взрослых решён / нет |
 | parent | dashboard.open / dashboard.tab / dashboard.close / export | tab, kind | работа с панелью |
 | любая | run.start | своё (mode, track, leg, island…) | игра началась |
@@ -88,7 +88,7 @@ track('menu', 'menu.pick', { game: 'snake' });      // разовое событ
 
 ## Выгрузка
 
-- JSON (`format: "yunga-analytics"`): `events`, `voyage` (профиль и попытки плавания из `Storage.exportJson`), `local` (прогресс мини-игр из localStorage: `snake-words`, `english-words`, `word-log`, `parcel-progress`, `race-progress`).
+- JSON (`format: "yunga-analytics"`): `events`, `voyage` (профиль и попытки плавания из `Storage.exportJson`), `local` (прогресс мини-игр из localStorage: `snake-words`, `english-words`, `word-log`, `parcel-progress`, `race-progress`, `flight-progress`).
 - CSV: одна строка на событие, частые поля в своих колонках, остальное JSON в колонке `data`. Открывается в Excel и Google Sheets (UTF-8 с BOM).
 - Отчёт: та же сводка, что в панели, в Markdown.
 - «Загрузить JSON с другого устройства» добавляет события из файла в журнал (повторы пропускаются).

@@ -9,6 +9,7 @@ import { NoteScene } from './games/note/NoteScene';
 import { PuzzleScene } from './games/puzzle/PuzzleScene';
 import { ParcelScene } from './games/parcel/ParcelScene';
 import { RaceScene } from './games/race/RaceScene';
+import { FlightScene } from './games/flight/FlightScene';
 import { SnakeScene } from './games/snake/SnakeScene';
 import { LogbookScene } from './games/logbook/LogbookScene';
 import { AnchorScene } from './games/anchor/AnchorScene';
@@ -32,8 +33,13 @@ import { MenuScene } from './scenes/MenuScene';
 import { analytics, startAppTracking } from './core/analytics';
 import { voice } from './core/audio';
 import { setupFullscreen } from './core/fullscreen';
+import { setupPadControls } from './core/input/pad';
 import { BUILD } from './parent/dashboard';
 import { COLORS, H, W } from './scenes/ui';
+import { installStamps } from './core/sync/stamps';
+
+// Before anything is saved: stamp every write so sync knows which device has the newer progress.
+installStamps();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -43,10 +49,12 @@ const game = new Phaser.Game({
   backgroundColor: COLORS.night,
   antialias: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, MenuScene, HarborScene, MapScene, IslandScene, CourseScene, NoteScene, HoldScene, ChessScene, PuzzleScene, BarrelsScene, GullsScene, BuoysScene, NightScene, StoryScene, LockScene, SnakeScene, ParcelScene, RaceScene, LogbookScene, AnchorScene, GalleyScene, MapPuzzleScene, ShipyardScene, CrewScene, JamScene, MachineScene, CabinsScene, RangeScene, WordStatsScene],
+  scene: [BootScene, MenuScene, HarborScene, MapScene, IslandScene, CourseScene, NoteScene, HoldScene, ChessScene, PuzzleScene, BarrelsScene, GullsScene, BuoysScene, NightScene, StoryScene, LockScene, SnakeScene, ParcelScene, RaceScene, FlightScene, LogbookScene, AnchorScene, GalleyScene, MapPuzzleScene, ShipyardScene, CrewScene, JamScene, MachineScene, CabinsScene, RangeScene, WordStatsScene],
 });
 
 setupFullscreen();
+// Gamepad (USB or Bluetooth, e.g. a laptop on a projector) and TV remote, for every scene.
+setupPadControls(game);
 
 // Event log for the parent dashboard (local only). A line said by the browser voice
 // instead of a recorded clip is logged once per clip, to find gaps in the voice-over.
