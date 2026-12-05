@@ -515,7 +515,22 @@
     "rumb.route.yes.2": "Вот +это план, {name}!",
     "rumb.route.end": "Все пос+ылки дост+авлены! Ты насто+ящий шт+урман, {name}!",
     "rumb.prize.new": "Ур+а! Н+овая накл+ейка в колл+екцию!",
-    "rumb.prize.skin": "Ур+а! У Ш+уши н+овая ш+курка! Над+еть её м+ожно в колл+екции."
+    "rumb.prize.skin": "Ур+а! У Ш+уши н+овая ш+курка! Над+еть её м+ожно в колл+екции.",
+    "rumb.menu.game.torpedo": "Торп+еды Пыхт+елкина! Верн+и груз, кот+орый утащ+ила Трещ+отка.",
+    "kettle.torp.hello": "Пф-ф! Пол+ный вперёд, {name}! Сор+ока Трещ+отка утащ+ила наш груз и ув+озит ег+о на л+одках-прим+анках. Я назов+у л+одку по-англ+ийски, а ты пуск+ай торп+еду.",
+    "magpie.torp.taunt": "Хи-хи! Мо+и л+одки не догн+ать! Всё блест+ящее — моё!",
+    "kettle.torp.lead.ghost": "Торп+еда плывёт м+едленно. Смотр+и на прозр+ачную л+одку-тень: когд+а он+а на л+инии и л+иния зелёная — жми «Пуск»!",
+    "kettle.torp.lead": "Т+ени б+ольше нет. Пуск+ай зар+анее: л+одка сам+а приплывёт к торп+еде.",
+    "kettle.torp.far": "Д+альняя л+одка! До неё торп+еда плывёт д+ольше. Пуск+ай ещё р+аньше. И смотр+и, чт+обы бл+ижняя л+одка не загород+ила дор+огу.",
+    "kettle.torp.count": "Счит+ай +ящики на пал+убе.",
+    "kettle.torp.early": "Р+ано! Л+одка ещё не доплыл+а. Подожд+и чуть-ч+уть.",
+    "kettle.torp.late": "П+оздно! Л+одка уж+е проплыл+а. Пуск+ай р+аньше.",
+    "kettle.torp.wrong": "+Это друг+ая л+одка. Посл+ушай ещё раз.",
+    "kettle.torp.reload": "Торп+еды к+ончились! Загруж+аю запасн+ые.",
+    "kettle.torp.end": "Весь груз д+ома! Ты насто+ящий подв+одник, {name}!",
+    "kettle.torp.end.more": "Хорош+о! Ещё немн+ого тренир+овки — и Трещ+отка не уйдёт.",
+    "magpie.torp.end": "Кар! Мо+и л+одки! Я ещё верн+усь!",
+    "kettle.torp.blocked": "Бл+ижняя л+одка загород+ила дор+огу! Дожд+ись просв+ета м+ежду л+одками."
   },
   "numbers": {
     "nom": [
@@ -1264,7 +1279,6 @@
       "medal": "medal",
       "skis": "skis",
       "skates": "skates",
-      "sled": "sled",
       "goal": "goal",
       "racecar": "race car",
       "eagle": "eagle",
@@ -1455,7 +1469,14 @@
       "snake.skin.tiger": "The tiger snake!",
       "snake.skin.zebra": "The zebra snake!",
       "snake.skin.rainbow": "The rainbow snake!",
-      "snake.skin.gold": "The gold snake!"
+      "snake.skin.gold": "The gold snake!",
+      "torp.find": "Find the",
+      "torp.findwith": "Find the ship with",
+      "torp.shipwith": "ship with",
+      "torp.box": "box",
+      "torp.boxes": "boxes",
+      "torp.great": "Great shot!",
+      "torp.hit": "Hit!"
     }
   }
 }
