@@ -8,6 +8,7 @@ import { MAX_LEVEL as MAPPUZZLE } from '../mappuzzle/logic';
 import { MAX_LEVEL as PARCEL } from '../parcel/route';
 import { MAX_LEVEL as RANGE } from '../range/logic';
 import { MAX_LEVEL as SHIPYARD } from '../shipyard/logic';
+import { MAX_LEVEL as TORPEDO } from '../torpedo/logic';
 
 /**
  * Коллекции мини-игр: что ребёнок получает за игру на три звезды.
@@ -85,12 +86,13 @@ export const COLLECTIONS: Record<string, Collection> = {
   anchor: { kind: 'sticker', title: 'Морские жители', frame: 'coin', color: 0x1b4965, items: ['fish', 'crab', 'octopus', 'whale', 'dolphin', 'shark', 'turtle', 'snail', 'duck', 'frog'] },
   mappuzzle: { kind: 'sticker', title: 'Чудеса карты', frame: 'badge', color: 0xa5683a, items: ['volcano', 'rainbow', 'mountain', 'palm', 'cactus', 'tornado', 'lightning', 'snowflake', 'planet', 'sunflower'] },
   shipyard: { kind: 'sticker', title: 'Груз для трюма', frame: 'coin', color: 0x219ebc, items: ['pineapple', 'coconut', 'mango', 'watermelon', 'kiwi', 'cherry', 'grapes', 'peach', 'lemon', 'blueberries'] },
+  torpedo: { kind: 'sticker', title: 'Груз из лодок Трещотки', frame: 'coin', color: 0x2f7f84, items: ['compass', 'telescope', 'coin', 'diamond', 'shell', 'anchor', 'rope', 'pirateflag', 'swords', 'map'] },
   crew: { kind: 'sticker', title: 'Друзья команды', frame: 'plate', color: 0xe76f51, items: ['lion', 'tiger', 'elephant', 'monkey', 'zebra', 'camel', 'crocodile', 'wolf', 'bear', 'dinosaur'] },
 };
 
 /** Уровни игры для лесенки на экране итогов (0 — уровней нет). */
 export const LEVELS: Record<string, number> = {
-  snake: 0, logbook: 0, parcel: PARCEL, galley: GALLEY, jam: JAM, machine: MACHINE, cabins: CABINS, anchor: ANCHOR, mappuzzle: MAPPUZZLE, shipyard: SHIPYARD, crew: CREW, range: RANGE,
+  snake: 0, logbook: 0, parcel: PARCEL, galley: GALLEY, jam: JAM, machine: MACHINE, cabins: CABINS, anchor: ANCHOR, mappuzzle: MAPPUZZLE, shipyard: SHIPYARD, crew: CREW, range: RANGE, torpedo: TORPEDO,
 };
 
 export const collectionOf = (game: string): Collection | undefined => COLLECTIONS[game];
