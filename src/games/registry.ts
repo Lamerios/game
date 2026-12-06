@@ -3,6 +3,7 @@ import { CARS } from './race/logic';
 import { planeSvg } from './flight/art';
 import { PLANES } from './flight/logic';
 import { weaponSvg } from './range/art';
+import { TORPEDO_ICON } from './torpedo/art';
 import { MACHINE_ICON } from './machine/art';
 import { CABINS_ICON } from './cabins/art';
 
@@ -195,6 +196,16 @@ export const GAMES: GameEntry[] = [
     skills: ['english', 'math', 'logic', 'space'],
     color: 0x9d4edd,
     icon: { key: 'menu-range', svg: weaponSvg('cannon') },
+    isNew: true,
+  },
+  {
+    id: 'torpedo',
+    scene: 'Torpedo',
+    title: 'Торпеды Пыхтелкина',
+    subtitle: 'Пускай торпеду заранее',
+    skills: ['english', 'attention', 'space', 'math'],
+    color: 0x2f7f84,
+    icon: { key: 'menu-torpedo', svg: TORPEDO_ICON },
     isNew: true,
   },
 ];
