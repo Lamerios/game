@@ -19,7 +19,7 @@ import { unstress } from './phrases';
 
 export type Category =
   | 'fruit' | 'vegetable' | 'animal' | 'thing' | 'food' | 'transport' | 'home' | 'clothes' | 'toy' | 'nature' | 'body'
-  | 'sea' | 'travel' | 'craft' | 'space' | 'sport'
+  | 'sea' | 'travel' | 'craft' | 'space' | 'sport' | 'feeling'
   | 'color' | 'number';
 export type Level = 1 | 2 | 3;
 export interface Word {
@@ -38,6 +38,7 @@ const BASIC = new Set([
   'sun', 'star', 'ball', 'car', 'house', 'tree', 'boat', 'egg', 'cake', 'milk', 'bus', 'train', 'plane', 'ship',
   'book', 'bed', 'door', 'key', 'hand', 'eye', 'nose', 'ear', 'mouth', 'moon', 'hat', 'cup', 'flower', 'mouse',
   'anchor', 'map', 'box', 'water', 'pizza', 'chair', 'c-red', 'c-blue', 'c-green', 'c-yellow',
+  'happy', 'sad', 'angry', 'scared',
 ]);
 
 /** Hard words: long, rare, or easy to confuse with a neighbour. */
@@ -53,6 +54,7 @@ const HARD = new Set([
   'pretzel', 'avocado', 'peanuts', 'garlic', 'noodles', 'waffle', 'mirror', 'battery', 'notebook', 'crayon', 'ruler',
   'shower', 'swimsuit', 'tongue', 'brain', 'trumpet', 'violin', 'wand', 'trafficlight', 'desert', 'nest', 'feather',
   'speedboat', 'ferry', 'canoe', 'saw', 'wrench', 'flamingo', 'beetle',
+  'bored', 'excited', 'proud', 'shy', 'worried',
 ]);
 
 /** For tests: both lists must name real words. */
@@ -412,6 +414,23 @@ const PICTURE_ENTRIES: readonly Entry[] = [
   { id: 'nest', ru: 'гнездо', cat: 'nature' },
   { id: 'firtree', ru: 'ёлка', cat: 'nature' },
   { id: 'desert', ru: 'пустыня', cat: 'nature' },
+  // Feelings (2026-12-13): pictures are crew portraits from src/art/emotions.ts (tools/emotion_pictures.ts)
+  { id: 'happy', ru: 'весёлый', cat: 'feeling' },
+  { id: 'sad', ru: 'грустный', cat: 'feeling' },
+  { id: 'angry', ru: 'сердитый', cat: 'feeling' },
+  { id: 'scared', ru: 'испуганный', cat: 'feeling' },
+  { id: 'surprised', ru: 'удивлённый', cat: 'feeling' },
+  { id: 'tired', ru: 'усталый', cat: 'feeling' },
+  { id: 'sleepy', ru: 'сонный', cat: 'feeling' },
+  { id: 'hungry', ru: 'голодный', cat: 'feeling' },
+  { id: 'cold', ru: 'замёрз', cat: 'feeling' },
+  { id: 'hot', ru: 'жарко', cat: 'feeling' },
+  { id: 'sick', ru: 'заболел', cat: 'feeling' },
+  { id: 'bored', ru: 'скучно', cat: 'feeling' },
+  { id: 'excited', ru: 'в восторге', cat: 'feeling' },
+  { id: 'proud', ru: 'гордый', cat: 'feeling' },
+  { id: 'shy', ru: 'стесняется', cat: 'feeling' },
+  { id: 'worried', ru: 'волнуется', cat: 'feeling' },
 ];
 
 export const PICTURES: readonly Word[] = PICTURE_ENTRIES.map(withLevel);
@@ -501,6 +520,7 @@ export const THEMES = {
   animals: { ru: 'Животные', cats: ['animal'], ids: [] },
   food: { ru: 'Еда', cats: ['food', 'fruit', 'vegetable'], ids: [] },
   home: { ru: 'Дом и одежда', cats: ['home', 'clothes', 'body', 'toy'], ids: [] },
+  feelings: { ru: 'Чувства', cats: ['feeling'], ids: [] },
 } satisfies Record<string, Theme>;
 export type ThemeId = keyof typeof THEMES;
 
