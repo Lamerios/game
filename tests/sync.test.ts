@@ -42,10 +42,19 @@ describe('sync merge', () => {
     expect(plan.local).toEqual({ 'race-progress': { v: '{"l":7}', t: 500 } });
   });
 
-  it('fills missing keys even when unstamped, but never overwrites with an unstamped value', () => {
-    const here = { ...empty(), local: { a: { v: 'mine', t: 0 } } };
-    const plan = planMerge(here, [snap({ local: { a: { v: 'theirs', t: 0 }, b: { v: 'new', t: 0 } } })]);
+  it('fills missing keys even when unstamped, and never overwrites a stamped value with an unstamped one', () => {
+    const here = { ...empty(), local: { a: { v: 'mine', t: 0 }, c: { v: '1', t: 5 } } };
+    const plan = planMerge(here, [snap({ local: { a: { v: 'its', t: 0 }, b: { v: 'new', t: 0 }, c: { v: '{"lots":"of progress"}', t: 0 } } })]);
     expect(plan.local).toEqual({ b: { v: 'new', t: 0 } });
+  });
+
+  it('when both sides are unstamped, the value with more in it wins (an empty old save must not hide real progress)', () => {
+    const poor = '{"car":"blue","stars":[0,0,0],"misses":{}}';
+    const rich = '{"car":"red","cars":["red","blue"],"stars":[3,3,2,3,2],"runs":43,"level":2}';
+    const here = { ...empty(), local: { 'race-progress': { v: poor, t: 0 } } };
+    expect(planMerge(here, [snap({ local: { 'race-progress': { v: rich, t: 0 } } })]).local).toEqual({ 'race-progress': { v: rich, t: 0 } });
+    const there = { ...empty(), local: { 'race-progress': { v: rich, t: 0 } } };
+    expect(planMerge(there, [snap({ local: { 'race-progress': { v: poor, t: 0 } } })]).local).toEqual({});
   });
 
   it('passes deletions on and ignores tombstones of keys it never had', () => {

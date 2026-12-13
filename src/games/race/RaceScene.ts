@@ -348,9 +348,10 @@ export class RaceScene extends Phaser.Scene {
     return phrase(id as PhraseId);
   }
 
-  private repeatCue() {
+  /** `auto`: the word said once more by itself halfway to the boards, not asked for by the child. */
+  private repeatCue(auto = false) {
     if (this.talking || !this.cue) return;
-    this.tele?.event('repeat');
+    this.tele?.event('repeat', auto ? { auto: true } : undefined);
     voice.say(this.cue);
   }
 
@@ -1161,7 +1162,10 @@ export class RaceScene extends Phaser.Scene {
     this.showResults();
   }
 
-  /** After a crash into a wrong board: the car stands, both words are shown and said, then on we go. */
+  /**
+   * After a wrong board: a short, friendly look at both words (what it was, what
+   * was needed), then on we go by itself. No crash talk, no long wait.
+   */
   private async review(target: string, wrong: string, run: number): Promise<boolean> {
     while (this.coast > 0.05 && run === this.run) if (!(await this.wait(50, run))) return false;
     const layer: Phaser.GameObjects.GameObject[] = [];
@@ -1170,29 +1174,25 @@ export class RaceScene extends Phaser.Scene {
       layer.push(this.keep(o));
       return o;
     };
-    d(this.add.rectangle(W / 2, 420, 820, 400, 0x14213d, 0.92).setStrokeStyle(5, 0xffd166));
-    d(this.add.text(W / 2, 250, 'Разберём слова', { fontFamily: FONT, fontSize: '36px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0.5));
+    d(this.add.rectangle(W / 2, 420, 820, 400, 0x14213d, 0.88).setStrokeStyle(5, 0x8ecae6));
+    d(this.add.text(W / 2, 250, 'Почти!', { fontFamily: FONT, fontSize: '36px', color: '#8ecae6', fontStyle: 'bold' }).setOrigin(0.5));
     const card = (x: number, word: string, good: boolean, label: string) => {
-      const c = d(this.makeBoard(word, good ? 3 : 1).setPosition(x, 600).setScale(0.8));
+      const c = d(this.makeBoard(word, good ? 3 : 1).setPosition(x, 600).setScale(good ? 0.85 : 0.65).setAlpha(good ? 1 : 0.7));
       d(this.add.text(x, 302, label, { fontFamily: FONT, fontSize: '28px', color: '#ffffff' }).setOrigin(0.5));
-      const mark = this.add.graphics({ x: x + 110, y: 302 });
-      mark.fillStyle(good ? 0x38b000 : 0xe63946).fillCircle(0, 0, 26);
-      mark.lineStyle(8, 0xffffff);
-      if (good) mark.beginPath().moveTo(-12, 0).lineTo(-3, 10).lineTo(13, -10).strokePath();
-      else mark.lineBetween(-10, -10, 10, 10).lineBetween(10, -10, -10, 10);
-      d(mark);
+      if (good) {
+        const mark = this.add.graphics({ x: x + 110, y: 302 });
+        mark.fillStyle(0x38b000).fillCircle(0, 0, 26);
+        mark.lineStyle(8, 0xffffff);
+        mark.beginPath().moveTo(-12, 0).lineTo(-3, 10).lineTo(13, -10).strokePath();
+        d(mark);
+      }
       return c;
     };
-    const bad = card(W / 2 - 200, wrong, false, 'Ты въехал');
-    const good = card(W / 2 + 200, target, true, 'А нужно');
-    const line = this.ru(`raccoon.race.crash.${Math.floor(this.rng() * 3)}`);
-    this.tweens.add({ targets: bad, scale: 0.84, yoyo: true, duration: 300 });
-    if (!(await this.talk(line, english(wrong)))) return false;
-    this.tweens.add({ targets: good, scale: 0.86, yoyo: true, repeat: 2, duration: 300 });
-    if (!(await this.talk(this.ru('raccoon.race.need'), english(target)))) return false;
-    if (!(await this.wait(500, run))) return false;
-    if (!(await this.talk(english(target)))) return false;
-    // on: the button, Space/Enter, or by itself after a while
+    card(W / 2 - 200, wrong, false, 'Это');
+    const good = card(W / 2 + 200, target, true, 'Нужно');
+    this.tweens.add({ targets: good, scale: 0.92, yoyo: true, repeat: 2, duration: 300 });
+    if (!(await this.talk(english(wrong), this.ru('raccoon.race.need'), english(target)))) return false;
+    // on: the button, Space/Enter, or by itself in a moment
     await new Promise<void>((resolve) => {
       let done = false;
       const go = () => {
@@ -1205,36 +1205,40 @@ export class RaceScene extends Phaser.Scene {
         if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') go();
       };
       this.input.keyboard?.on('keydown', onKey);
-      const b = d(button(this, W / 2, 668, 'Поехали!', go, { w: 360, h: 84, color: 0xe63946 }));
+      const b = d(button(this, W / 2, 668, 'Поехали!', go, { w: 360, h: 84, color: 0x2a9d8f }));
       this.tweens.add({ targets: b, scale: 1.06, yoyo: true, repeat: -1, duration: 400 });
-      this.time.delayedCall(6000, go);
+      this.time.delayedCall(1500, go);
     });
     layer.forEach((o) => o.destroy());
     if (run !== this.run) return false;
     this.spin = 0;
     this.speed = this.track.minSpeed;
     this.driving = true;
+    // the right word once more while driving on: hearing it again after the miss is what makes it stick
+    voice.say(english(target));
     return true;
   }
 
   private crashFx(kind: 'board' | 'cone') {
     this.crashes++;
+    if (kind === 'board') {
+      // A wrong word is not a crash any more: no bang, no shaking, no wrench toward the pit stop.
+      // In the 2026-12 log most races left in the middle were left right after a wrong board.
+      this.beep([392, 330], 0.12, 'sine', 0.05);
+      this.driving = false;
+      this.coast = this.shown * 0.6;
+      this.spin = 0;
+      this.gas = this.brake = false;
+      return;
+    }
     this.sincePit++;
     this.wrenches.forEach((w, i) => w.setAlpha(i < this.sincePit ? 1 : 0.3).setTint(i < this.sincePit ? 0xff6b6b : 0xffffff));
     this.crashSound();
-    this.cameras.main.shake(350, kind === 'board' ? 0.014 : 0.008);
+    this.cameras.main.shake(350, 0.008);
     this.cameras.main.flash(180, 255, 80, 80);
-    if (kind === 'board') {
-      // a wrong word: the car stops for a look at both words
-      this.driving = false;
-      this.coast = this.shown * 0.6;
-      this.spin = 0.5;
-      this.gas = this.brake = false;
-    } else {
-      this.spin = 0.9;
-      this.speed = Math.max(this.track.minSpeed * 0.5, this.speed * 0.4);
-    }
-    const bang = this.keep(this.add.text(W / 2, 420, kind === 'board' ? 'БАМ!' : 'БУМ!', { fontFamily: FONT, fontSize: '96px', color: '#ffd166', fontStyle: 'bold', stroke: '#e63946', strokeThickness: 14 }).setOrigin(0.5).setDepth(3050));
+    this.spin = 0.9;
+    this.speed = Math.max(this.track.minSpeed * 0.5, this.speed * 0.4);
+    const bang = this.keep(this.add.text(W / 2, 420, 'БУМ!', { fontFamily: FONT, fontSize: '96px', color: '#ffd166', fontStyle: 'bold', stroke: '#e63946', strokeThickness: 14 }).setOrigin(0.5).setDepth(3050));
     this.tweens.add({ targets: bang, scale: { from: 0.4, to: 1.2 }, alpha: { from: 1, to: 0 }, y: 360, duration: 900, onComplete: () => bang.destroy() });
     // a burst of little stars
     for (let k = 0; k < 10; k++) {
@@ -1306,7 +1310,7 @@ export class RaceScene extends Phaser.Scene {
     // say the word once more when its boards are halfway here
     if (this.pendingRow && !this.cueRepeated && !this.talking && this.pendingRow.s - this.pos < 22) {
       this.cueRepeated = true;
-      this.repeatCue();
+      this.repeatCue(true);
     }
   }
 
@@ -1595,7 +1599,7 @@ export class RaceScene extends Phaser.Scene {
     let level: ReturnType<typeof nextLevelSmart> | undefined;
     if (!practice) {
       const st = levelStats(outcome, this.boostRight, this.boostTotal);
-      level = nextLevelSmart(this.gameId, this.trackIdx + 1, statsFromRun(this.tele, st.right, st.total), levelRules(tracks));
+      level = nextLevelSmart(this.gameId, this.trackIdx + 1, { ...statsFromRun(this.tele, st.right, st.total), stars: starsFor(this.correct) }, levelRules(tracks));
       // a harder track only lifts the level; a hard race there doesn't push it below the own track
       if (this.trackIdx === was || level.change > 0) this.progress = withLevel(this.progress, level.level, tracks);
     }

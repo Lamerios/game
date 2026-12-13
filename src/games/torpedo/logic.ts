@@ -167,8 +167,13 @@ export const LEVELS: Record<number, LevelSpec> = {
   3: { lanes: 2, boats: 4, speed: 125, speedVar: 0.15, unitMs: 640, kinds: ['color', 'cargo', 'cargo'], ghost: false, colors: C4, maxBoxes: 3 },
   4: { lanes: 2, boats: 4, speed: 140, speedVar: 0.2, unitMs: 640, kinds: ['cargo', 'count', 'color'], ghost: false, colors: C4, maxBoxes: 4 },
   5: { lanes: 3, boats: 5, speed: 145, speedVar: 0.25, unitMs: 640, kinds: ['cargo', 'count', 'combo'], ghost: false, colors: C6, maxBoxes: 5 },
-  6: { lanes: 3, boats: 6, speed: 170, speedVar: 0.35, unitMs: 620, kinds: ['cargo', 'count', 'combo'], ghost: false, colors: C6, maxBoxes: 5 },
+  // Level 6 was the top and the child stayed on it at ~57 % first try (2026-12): a little slower now.
+  6: { lanes: 3, boats: 6, speed: 155, speedVar: 0.3, unitMs: 620, kinds: ['cargo', 'count', 'combo'], ghost: false, colors: C6, maxBoxes: 5 },
 };
+
+/** From this level the ghost boat (meeting point) comes after the first miss, not the second. */
+export const EARLY_GHOST_LEVEL = 5;
+export const ghostAfter = (level: number) => (level >= EARLY_GHOST_LEVEL ? 1 : 2);
 
 export const spec = (level: number) => LEVELS[Math.max(1, Math.min(MAX_LEVEL, Math.round(level)))]!;
 

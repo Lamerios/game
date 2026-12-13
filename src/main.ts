@@ -39,6 +39,8 @@ import { setupPadControls } from './core/input/pad';
 import { BUILD } from './parent/dashboard';
 import { COLORS, H, W } from './scenes/ui';
 import { installStamps } from './core/sync/stamps';
+import { touchSitting } from './core/playTime';
+import { DailyScene } from './scenes/DailyScene';
 
 // Before anything is saved: stamp every write so sync knows which device has the newer progress.
 installStamps();
@@ -51,7 +53,7 @@ const game = new Phaser.Game({
   backgroundColor: COLORS.night,
   antialias: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, MenuScene, HarborScene, MapScene, IslandScene, CourseScene, NoteScene, HoldScene, ChessScene, PuzzleScene, BarrelsScene, GullsScene, BuoysScene, NightScene, StoryScene, LockScene, SnakeScene, ParcelScene, RaceScene, FlightScene, LogbookScene, AnchorScene, GalleyScene, MapPuzzleScene, ShipyardScene, CrewScene, JamScene, MachineScene, CabinsScene, RangeScene, TorpedoScene, FeelingsScene, WordStatsScene],
+  scene: [BootScene, MenuScene, HarborScene, MapScene, IslandScene, CourseScene, NoteScene, HoldScene, ChessScene, PuzzleScene, BarrelsScene, GullsScene, BuoysScene, NightScene, StoryScene, LockScene, SnakeScene, ParcelScene, RaceScene, FlightScene, LogbookScene, AnchorScene, GalleyScene, MapPuzzleScene, ShipyardScene, CrewScene, JamScene, MachineScene, CabinsScene, RangeScene, TorpedoScene, FeelingsScene, WordStatsScene, DailyScene],
 });
 
 setupFullscreen();
@@ -61,6 +63,11 @@ setupPadControls(game);
 // Event log for the parent dashboard (local only). A line said by the browser voice
 // instead of a recorded clip is logged once per clip, to find gaps in the voice-over.
 startAppTracking(BUILD);
+// Play time without a break, for the soft finish (core/playTime.ts): only the child's play counts.
+const NOT_PLAY = new Set(['app', 'menu', 'parent']);
+analytics.onEvent((e) => {
+  if (!NOT_PLAY.has(e.game)) touchSitting(e.ts);
+});
 const fellBack = new Set<string>();
 voice.onFallback = (clip, reason) => {
   if (fellBack.has(clip)) return;

@@ -499,7 +499,7 @@ export class FeelingsScene extends Phaser.Scene {
     this.clear();
     this.repeat = undefined;
     const stars = starsFor(this.clean, this.total);
-    const d = nextLevelSmart(GAME_ID, this.level, statsFromRun(this.run, this.clean, this.total), { maxLevel: MAX_LEVEL, up: 0.83, down: 0.5 });
+    const d = nextLevelSmart(GAME_ID, this.level, { ...statsFromRun(this.run, this.clean, this.total), stars }, { maxLevel: MAX_LEVEL, up: 0.83, down: 0.5 });
     this.run?.end({ completed: true, stars, score: this.clean, total: this.total, level: this.level, ...levelLog(d) });
     this.run = undefined;
     const from = this.level;

@@ -16,7 +16,12 @@ export interface GameStats {
   game: string;
   runs: number;
   completed: number;
+  /** Left after at least one answer or move. */
   abandoned: number;
+  /** Opened and closed without a single answer or move (looking around, not a drop-off). */
+  peeks: number;
+  /** Abandoned right after a wrong answer. */
+  quitAfterMiss: number;
   playMs: number;
   /** Distinct questions answered (run × item). */
   attempts: number;
@@ -26,6 +31,7 @@ export interface GameStats {
   wrong: number;
   medianMs?: number;
   avgStars?: number;
+  /** Repeats the child asked for (button or key); the game's own automatic repeats are not counted. */
   repeats: number;
   hints: number;
   pitStops: number;
@@ -54,6 +60,19 @@ export interface DayStats {
   games: Record<string, number>;
 }
 
+/** A sitting: play with no gap longer than SESSION_GAP_MS. */
+export interface Sitting {
+  from: number;
+  to: number;
+  ms: number;
+  runs: number;
+}
+
+/** A pause this long ends a sitting. */
+export const SESSION_GAP_MS = 10 * 60 * 1000;
+/** A sitting longer than this is "long" for a 6-year-old. */
+export const LONG_SITTING_MS = 30 * 60 * 1000;
+
 export interface Signal {
   level: 'warn' | 'info' | 'good';
   text: string;
@@ -63,7 +82,13 @@ export interface Report {
   from: number;
   to: number;
   events: number;
-  totals: { playMs: number; days: number; runs: number; completed: number; attempts: number; firstTry: number; medianMs?: number; launches: number };
+  totals: {
+    playMs: number; days: number; runs: number; completed: number; attempts: number; firstTry: number; medianMs?: number; launches: number;
+    /** Runs left after a real start, runs only peeked into. */
+    abandoned: number; peeks: number;
+    sittings: number; sittingMedianMs?: number; longSittings: number; longestSittingMs: number;
+  };
+  sittings: Sitting[];
   byDay: DayStats[];
   byGame: GameStats[];
   items: ItemStats[];
@@ -100,7 +125,7 @@ export interface ReportOptions {
 export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report {
   const from = opts.from ?? 0;
   const to = opts.to ?? Number.MAX_SAFE_INTEGER;
-  const events = all.filter((e) => e.ts >= from && e.ts <= to);
+  const events = all.filter((e) => e.ts >= from && e.ts <= to).sort((a, b) => a.ts - b.ts);
   const gameName = opts.gameName ?? ((g) => g);
   const itemName = opts.itemName ?? ((i) => i);
 
@@ -116,7 +141,7 @@ export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report 
   const g = (id: string) => {
     let s = games.get(id);
     if (!s) {
-      s = { game: id, runs: 0, completed: 0, abandoned: 0, playMs: 0, attempts: 0, firstTry: 0, answers: 0, wrong: 0, repeats: 0, hints: 0, pitStops: 0, lastTs: 0, ms: [], stars: [] };
+      s = { game: id, runs: 0, completed: 0, abandoned: 0, peeks: 0, quitAfterMiss: 0, playMs: 0, attempts: 0, firstTry: 0, answers: 0, wrong: 0, repeats: 0, hints: 0, pitStops: 0, lastTs: 0, ms: [], stars: [] };
       games.set(id, s);
     }
     return s;
@@ -132,6 +157,21 @@ export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report 
   };
   // An item is "attempted" once per run: its first answer decides first try.
   const seen = new Set<string>();
+  // Per run: did the child do anything, and was the last answer wrong.
+  const acted = new Set<string>();
+  const lastWrong = new Set<string>();
+  // Sittings: built from the moments the child was actually playing.
+  const sittings: Sitting[] = [];
+  let cur: Sitting | undefined;
+  const playAt = (ts: number, run = false, since = ts) => {
+    if (!cur || since - cur.to > SESSION_GAP_MS) {
+      cur = { from: since, to: ts, ms: 0, runs: 0 };
+      sittings.push(cur);
+    }
+    cur.to = Math.max(cur.to, ts);
+    cur.ms = cur.to - cur.from;
+    if (run) cur.runs++;
+  };
 
   for (const e of events) {
     const data = e.data ?? {};
@@ -148,6 +188,16 @@ export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report 
     if (e.game === 'app' || e.game === 'menu' || e.game === 'parent') continue;
     const gs = g(e.game);
     gs.lastTs = Math.max(gs.lastTs, e.ts);
+    if (e.type === 'answer' || e.type === 'move' || e.type === 'run.start') playAt(e.ts, e.type === 'run.start');
+    // A run is play from its start to its end, even with no answer in between (a long build in the shipyard).
+    if (e.type === 'run.end') playAt(e.ts, false, e.ts - Math.min(MAX_RUN_MS, num(data.durationMs) ?? 0));
+    if ((e.type === 'answer' || e.type === 'move') && e.run) {
+      acted.add(e.run);
+      if (e.type === 'answer') {
+        if (data.correct === false) lastWrong.add(e.run);
+        else lastWrong.delete(e.run);
+      }
+    }
     switch (e.type) {
       case 'run.start': {
         gs.runs++;
@@ -162,8 +212,14 @@ export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report 
         gs.playMs += ms;
         const day = days.get((e.run && runStartDay.get(e.run)) || dayKey(e.ts)) ?? d(e.ts);
         day.playMs += ms;
-        if (data.completed === false) gs.abandoned++;
-        else gs.completed++;
+        if (data.completed === false) {
+          // A run with no answer or move was only looked at. Old logs without a run id count as real.
+          if (e.run && !acted.has(e.run)) gs.peeks++;
+          else {
+            gs.abandoned++;
+            if (e.run && lastWrong.has(e.run)) gs.quitAfterMiss++;
+          }
+        } else gs.completed++;
         const stars = num(data.stars);
         if (stars !== undefined && data.completed !== false) gs.stars.push(stars);
         break;
@@ -208,7 +264,8 @@ export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report 
         break;
       }
       case 'repeat':
-        gs.repeats++;
+        // The race says the word once more by itself halfway to the boards: that is not the child asking.
+        if (data.auto !== true) gs.repeats++;
         break;
       case 'hint':
         gs.hints++;
@@ -235,9 +292,15 @@ export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report 
     firstTry: byGame.reduce((a, s) => a + s.firstTry, 0),
     medianMs: median(allMs),
     launches,
+    abandoned: byGame.reduce((a, s) => a + s.abandoned, 0),
+    peeks: byGame.reduce((a, s) => a + s.peeks, 0),
+    sittings: sittings.length,
+    sittingMedianMs: median(sittings.map((x) => x.ms)),
+    longSittings: sittings.filter((x) => x.ms > LONG_SITTING_MS).length,
+    longestSittingMs: sittings.reduce((m, x) => Math.max(m, x.ms), 0),
   };
 
-  const report: Report = { from, to, events: events.length, totals, byDay, byGame, items: itemList, voiceFallbacks, errors, signals: [] };
+  const report: Report = { from, to, events: events.length, totals, sittings, byDay, byGame, items: itemList, voiceFallbacks, errors, signals: [] };
   report.signals = signals(report, gameName, itemName);
   return report;
 }
@@ -254,8 +317,12 @@ export function signals(r: Report, gameName: (id: string) => string, itemName: (
     } else if (s.attempts >= 10) {
       out.push({ level: 'good', text: `«${gameName(s.game)}» в зоне роста: ${pct(s.firstTry, s.attempts)}% с первого раза.` });
     }
-    if (s.runs >= 3 && s.abandoned / s.runs > 0.4) {
-      out.push({ level: 'warn', text: `«${gameName(s.game)}» часто бросает на середине: ${s.abandoned} из ${s.runs}. Возможно, длинно или скучно.` });
+    const started = s.runs - s.peeks;
+    if (started >= 3 && s.abandoned / started > 0.4) {
+      out.push({ level: 'warn', text: `«${gameName(s.game)}» часто бросает на середине: ${s.abandoned} из ${started} начатых. Возможно, длинно или скучно.` });
+      if (s.quitAfterMiss >= 3 && s.quitAfterMiss / s.abandoned >= 0.4) {
+        out.push({ level: 'warn', text: `В «${gameName(s.game)}» часто уходит сразу после ошибки (${s.quitAfterMiss} из ${s.abandoned}): ошибка ощущается как наказание.` });
+      }
     }
     if (s.answers >= 10 && s.repeats / s.answers > 0.5) {
       out.push({ level: 'info', text: `В «${gameName(s.game)}» часто просит повторить (${s.repeats} раз на ${s.answers} ответов): слово плохо слышно или незнакомо.` });
@@ -286,6 +353,10 @@ export function signals(r: Report, gameName: (id: string) => string, itemName: (
   const days = r.byDay.filter((x) => x.runs > 0);
   const maxDay = days.reduce((m, x) => Math.max(m, x.playMs), 0);
   if (maxDay > 60 * 60000) out.push({ level: 'warn', text: `Был день с игрой больше часа (${minutes(maxDay)} мин). Для 6 лет лучше короткие сессии 15–20 минут.` });
+  const t = r.totals;
+  if (t.longSittings >= 2) {
+    out.push({ level: 'warn', text: `Длинных подходов (больше ${minutes(LONG_SITTING_MS)} мин без перерыва): ${t.longSittings} из ${t.sittings}, самый долгий ${minutes(t.longestSittingMs)} мин. Помогает мягкий финиш (Данные → Время игры).` });
+  }
   const fb = Object.entries(r.voiceFallbacks).sort((a, b) => b[1] - a[1]);
   if (fb.length) {
     const n = fb.reduce((a, [, k]) => a + k, 0);
@@ -339,15 +410,16 @@ export function reportToMarkdown(r: Report, gameName: (id: string) => string = (
   L.push(`# Отчёт по игре`, '');
   L.push(`Период: ${r.byDay[0]?.date ?? '—'} … ${r.byDay.at(-1)?.date ?? '—'}, событий: ${r.events}, запусков: ${t.launches}.`, '');
   L.push(`- Время в играх: ${minutes(t.playMs)} мин за ${t.days} дн.`);
-  L.push(`- Игр начато: ${t.runs}, доиграно: ${t.completed}.`);
+  L.push(`- Игр начато: ${t.runs}, доиграно: ${t.completed}, брошено после начала: ${t.abandoned}, только заглянул: ${t.peeks}.`);
+  if (t.sittings) L.push(`- Подходов: ${t.sittings}, обычно ${minutes(t.sittingMedianMs ?? 0)} мин, длинных (> ${minutes(LONG_SITTING_MS)} мин): ${t.longSittings}, самый долгий ${minutes(t.longestSittingMs)} мин.`);
   L.push(`- Вопросов: ${t.attempts}, с первого раза: ${pct(t.firstTry, t.attempts)}%.`);
   if (t.medianMs) L.push(`- Медианное время ответа: ${(t.medianMs / 1000).toFixed(1)} с.`);
   L.push('', '## Сигналы', '');
   for (const s of r.signals) L.push(`- ${s.level === 'warn' ? '⚠️' : s.level === 'good' ? '✅' : 'ℹ️'} ${s.text}`);
   if (!r.signals.length) L.push('- Пока мало данных.');
-  L.push('', '## По играм', '', '| Игра | Игр | Доиграно | Минут | Вопросов | С 1-го раза | Медиана ответа | Звёзды |', '|---|---|---|---|---|---|---|---|');
+  L.push('', '## По играм', '', '| Игра | Игр | Доиграно | Брошено | После ошибки | Минут | Вопросов | С 1-го раза | Медиана ответа | Звёзды |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const s of r.byGame) {
-    L.push(`| ${gameName(s.game)} | ${s.runs} | ${s.completed} | ${minutes(s.playMs)} | ${s.attempts} | ${pct(s.firstTry, s.attempts)}% | ${s.medianMs ? (s.medianMs / 1000).toFixed(1) + ' с' : '—'} | ${s.avgStars?.toFixed(1) ?? '—'} |`);
+    L.push(`| ${gameName(s.game)} | ${s.runs} | ${s.completed} | ${s.abandoned} | ${s.quitAfterMiss} | ${minutes(s.playMs)} | ${s.attempts} | ${pct(s.firstTry, s.attempts)}% | ${s.medianMs ? (s.medianMs / 1000).toFixed(1) + ' с' : '—'} | ${s.avgStars?.toFixed(1) ?? '—'} |`);
   }
   L.push('', '## По дням', '', '| День | Минут | Игр | Вопросов | С 1-го раза |', '|---|---|---|---|---|');
   for (const x of r.byDay) L.push(`| ${x.date} | ${minutes(x.playMs)} | ${x.runs} | ${x.attempts} | ${pct(x.firstTry, x.attempts)}% |`);

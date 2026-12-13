@@ -36,6 +36,12 @@ export interface RunStats {
   ms?: readonly number[];
   /** Самая длинная серия ответов с первой попытки подряд в этой игре. */
   streak?: number;
+  /**
+   * Звёзды, которые ребёнок увидел на экране итогов. После ★★★ уровень не
+   * понижается: «три звезды, а меня опустили» ребёнку непонятно (так было в
+   * «Гонке», где врезания в конусы считаются ошибками для уровня, но не для звёзд).
+   */
+  stars?: number;
 }
 
 export interface LevelRules {
@@ -170,6 +176,10 @@ export function decideLevel(level: number, stats: RunStats, memory: LevelMemory,
     reason = 'shaky';
   }
 
+  if (step < 0 && (stats.stars ?? 0) >= 3) {
+    step = 0;
+    reason = 'stay';
+  }
   step = Math.max(-maxJump, Math.min(maxJump, step));
   const nextLevel = Math.max(min, Math.min(max, level + step));
   const change = nextLevel - level;

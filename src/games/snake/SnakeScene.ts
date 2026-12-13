@@ -377,10 +377,11 @@ export class SnakeScene extends Phaser.Scene {
     return true;
   }
 
-  private repeatWord() {
+  /** `auto`: the game repeats by itself after a quiet while (logged apart from the child's own asks). */
+  private repeatWord(auto = false) {
     if (this.talking || !this.target) return;
     this.lastSpoken = this.time.now;
-    this.run?.event('repeat', { item: this.target });
+    this.run?.event('repeat', auto ? { item: this.target, auto: true } : { item: this.target });
     voice.say(english(this.target));
   }
 
@@ -628,7 +629,7 @@ export class SnakeScene extends Phaser.Scene {
     // Nothing eaten for a while: say the word again (twice at most).
     if (this.target && !this.talking && !this.paused && this.repeats < 2 && time - this.lastSpoken > 9000) {
       this.repeats++;
-      this.repeatWord();
+      this.repeatWord(true);
     }
   }
 

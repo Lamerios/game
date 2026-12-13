@@ -71,17 +71,17 @@ describe('flight game', () => {
   it('brings a plane when its goal is reached', () => {
     let p = freshFlight();
     // two flights, even with mistakes: the second plane
-    let r = recordFlight(p, 0, outcome({ correct: 4, missed: ['cat'] }));
+    let r = recordFlight(p, 0, outcome({ correct: 3, missed: ['cat'] }));
     expect(r.planes).toEqual([]);
-    r = recordFlight(r.progress, 0, outcome({ correct: 4, missed: ['cat'] }));
+    r = recordFlight(r.progress, 0, outcome({ correct: 3, missed: ['cat'] }));
     expect(r.planes.map((x) => x.id)).toEqual(['p-blue']);
     expect(r.progress.runs).toBe(2);
-    expect(r.progress.words).toBe(8);
+    expect(r.progress.words).toBe(6);
     // three stars on the first route: the biplane, and the second route opens → the seaplane
-    r = recordFlight(r.progress, 0, outcome({ correct: 10, missed: ['cat', 'dog'] }));
+    r = recordFlight(r.progress, 0, outcome({ correct: 8, missed: ['cat'] }));
     expect(r.planes.map((x) => x.id)).toEqual(['p-green', 'p-white']);
     p = r.progress;
-    expect(goalProgress({ kind: 'words', n: 60 }, p)).toEqual({ have: 18, need: 60 });
+    expect(goalProgress({ kind: 'words', n: 60 }, p)).toEqual({ have: 14, need: 60 });
   });
 
   it('counts flights without mistakes only on the own route or harder', () => {

@@ -15,7 +15,7 @@ import { mulberry32, type Rng } from '../common/rng';
 import { boatSvg, CRATE_SVG, SUB_SVG, TORP_BG, TORPEDO_SVG, waveStrip } from './art';
 import {
   arrivalMs, boatX, CARGO_CATS, NOT_CARGO, faceId, fits, GAME_ID, isClean, itemOf, LANES, MAX_LEVEL, PATH_END,
-  placeBoats, planRound, promptClips, promptText, readSave, RELOAD_TORPEDOES, SAVE_KEY, spec, SPARE_TORPEDOES, starsFor,
+  ghostAfter, placeBoats, planRound, promptClips, promptText, readSave, RELOAD_TORPEDOES, SAVE_KEY, spec, SPARE_TORPEDOES, starsFor,
   TASKS_PER_ROUND, timing, torpedoAt, traceShot, TUBE, type BoatFace, type BoatState, type LevelSpec, type Task, type TorpedoSave,
 } from './logic';
 
@@ -433,7 +433,7 @@ export class TorpedoScene extends Phaser.Scene {
           if (res.kind === 'miss') {
             misses++;
             this.run?.event('miss', { item, timing: late, lane: tgLane });
-            if (misses === 2 && !this.ghostOn) {
+            if (misses >= ghostAfter(this.level) && !this.ghostOn) {
               this.ghostOn = true;
               this.run?.event('hint', { step: 1, kind: 'ghost' });
             }
@@ -448,7 +448,7 @@ export class TorpedoScene extends Phaser.Scene {
             // A near boat was in the way: a planning slip, not a wrong answer.
             misses++;
             this.run?.event('blocked', { item, lane: tgLane });
-            if (misses === 2 && !this.ghostOn) {
+            if (misses >= ghostAfter(this.level) && !this.ghostOn) {
               this.ghostOn = true;
               this.run?.event('hint', { step: 1, kind: 'ghost' });
             }
@@ -716,7 +716,7 @@ export class TorpedoScene extends Phaser.Scene {
     this.clear();
     this.task = undefined;
     const stars = starsFor(this.clean, this.total, this.reloaded);
-    const d = nextLevelSmart(GAME_ID, this.level, statsFromRun(this.run, this.clean, this.total), { maxLevel: MAX_LEVEL, up: 0.83, down: 0.5 });
+    const d = nextLevelSmart(GAME_ID, this.level, { ...statsFromRun(this.run, this.clean, this.total), stars }, { maxLevel: MAX_LEVEL, up: 0.83, down: 0.5 });
     this.run?.end({ completed: true, stars, score: this.clean, total: this.total, level: this.level, reloaded: this.reloaded, ...levelLog(d) });
     this.run = undefined;
     const from = this.level;

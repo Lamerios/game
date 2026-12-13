@@ -5,7 +5,8 @@
  * Rules (see docs/sync.md):
  * - localStorage keys (per-game progress, word stats…): last write wins, by the
  *   time the key was written on its device. A key nobody has stamped yet (written
- *   before sync existed) is taken from another device only when it is missing here.
+ *   before sync existed) is taken from another device when it is missing here, or
+ *   when it is unstamped here too and the other device's value holds more.
  * - The voyage profile: last write wins, the same way.
  * - Voyage attempts and the event log: union, nothing is lost.
  */
@@ -56,10 +57,17 @@ export function fingerprint(e: GameEvent): string {
   return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
 }
 
-/** Later write wins; an unstamped value (t = 0) only fills a gap. */
+const size = (v: unknown) => (v === null || v === undefined ? 0 : typeof v === 'string' ? v.length : JSON.stringify(v).length);
+
+/**
+ * Later write wins. An unstamped value (t = 0, written before sync existed)
+ * fills a gap, and when both sides are unstamped the one with more in it wins:
+ * a fresh or old-format save on one device must not hide the real progress
+ * made on another (seen 2026-12: a race save with no stars beat 40 races).
+ */
 function wins<T>(remote: Stamped<T>, local: Stamped<T> | undefined): boolean {
   if (!local) return remote.v !== null;
-  if (remote.t === 0) return false;
+  if (remote.t === 0) return local.t === 0 && remote.v !== null && size(remote.v) > size(local.v);
   return remote.t > local.t;
 }
 
