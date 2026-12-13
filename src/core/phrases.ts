@@ -33,19 +33,6 @@ export type Params = Record<string, number | string>;
 const PHRASES: Record<string, string> = content.phrases;
 const NUMBERS: Record<'nom' | 'gen', string[]> = content.numbers;
 const STRESS: Record<string, string> = content.stress;
-/**
- * Words SpeechKit stresses wrongly even with a '+' (its own dictionary wins): they are
- * spoken with another spelling that sounds the same. Only the voice changes, never the screen.
- */
-const RESPELL: [RegExp, string][] = Object.entries(content.respell as Record<string, string>).map(([w, say]) => [
-  new RegExp(`(?<![А-Яа-яЁё+])${w.replace(/\+/g, '\\+')}(?![А-Яа-яЁё+])`, 'gi'),
-  say,
-]);
-export const respell = (s: string) =>
-  RESPELL.reduce(
-    (t, [re, say]) => t.replace(re, (m) => (m.replace(/\+/g, '')[0] === m.replace(/\+/g, '')[0]!.toUpperCase() ? say[0]!.toUpperCase() + say.slice(1) : say)),
-    s,
-  );
 /** How a letter is named aloud ("Д" → "дэ"), for {x:letter} slots. */
 const LETTER_NAMES: Record<string, string> = content.letters;
 /** Voice settings per speaker; a phrase id "rumb.…" is spoken by "rumb". */
@@ -95,7 +82,7 @@ export function stressText(text: string): string {
 }
 
 function staticSeg(id: string, piece: string): Seg {
-  const say = HAS_LETTER.test(piece) ? respell(piece.trim()) : '';
+  const say = HAS_LETTER.test(piece) ? piece.trim() : '';
   return { id, show: unstress(piece), say, voiced: true };
 }
 

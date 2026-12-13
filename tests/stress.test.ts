@@ -165,12 +165,3 @@ describe('russian stress', () => {
     expect(bad).toEqual([]);
   });
 });
-
-describe('respelling', () => {
-  it('says камбуз as комбуз for SpeechKit but shows Камбуз', async () => {
-    const { phrase } = await import('../src/core/phrases');
-    const u = phrase('kettle.galley.end');
-    expect(u.show.startsWith('Камбуз в порядке')).toBe(true);
-    expect(u.segs[0]!.say.startsWith('Комб+уз')).toBe(true);
-  });
-});
