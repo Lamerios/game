@@ -110,7 +110,32 @@ describe('Report', () => {
     expect(csv).toContain(',snake,answer,n30,false,,n13,3000,,,');
     const md = reportToMarkdown(buildReport(log));
     expect(md).toContain('## По играм');
-    expect(md).toContain('| snake | 1 | 1 | 10 |');
+    expect(md).toContain('| snake | 1 | 1 | 0 | 0 | 10 |');
+  });
+
+  it('tells peeks from real drop-offs, quits after a miss, the child\'s repeats from automatic ones, and sittings', () => {
+    const t0 = new Date(2026, 11, 13, 10).getTime();
+    const m = 60000;
+    const evs: GameEvent[] = [];
+    // three race runs: one only looked at, two left right after a wrong answer
+    for (let i = 0; i < 3; i++) {
+      const run = `q${i}`;
+      const at = t0 + i * 2 * m;
+      evs.push(ev(at, 'race', 'run.start', { track: 0 }, run));
+      if (i > 0) {
+        evs.push(ev(at + 1000, 'race', 'repeat', { auto: true }, run));
+        evs.push(ev(at + 2000, 'race', 'repeat', {}, run));
+        evs.push(ev(at + 3000, 'race', 'answer', { item: 'cat', correct: false, chosen: 'dog' }, run));
+      }
+      evs.push(ev(at + 4000, 'race', 'run.end', { completed: false, durationMs: 4000 }, run));
+    }
+    // a second sitting 40 minutes later, 35 minutes long
+    evs.push(ev(t0 + 50 * m, 'snake', 'run.start', {}, 's1'));
+    evs.push(ev(t0 + 85 * m, 'snake', 'run.end', { completed: true, durationMs: 35 * m }, 's1'));
+    const r = buildReport(evs);
+    const race = r.byGame.find((g) => g.game === 'race')!;
+    expect(race).toMatchObject({ runs: 3, peeks: 1, abandoned: 2, quitAfterMiss: 2, repeats: 2 });
+    expect(r.totals).toMatchObject({ sittings: 2, longSittings: 1, longestSittingMs: 35 * m, peeks: 1, abandoned: 2 });
   });
 
   it('declines Russian plurals', () => {

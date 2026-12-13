@@ -1,23 +1,28 @@
 import { COLORS, NUMBERS, PICTURES, type Word } from '../snake/logic';
 import { int, pick, shuffle, type Rng } from '../common/rng';
+import type { GameEvent } from '../../core/analytics';
 
 /**
  * «Гонка слов»: rules without Phaser, so they can be tested.
  * The voice says an English word, word boards stand across the lanes, one per
- * lane: drive into the right one. A wrong board (or a cone) is a crash; three
- * crashes send the car to the pit stop: ten squats, ten push-ups and a maze
+ * lane: drive into the right one. A wrong board stops the car for a short look
+ * at both words (no crash); three cones send the car to the pit stop: ten squats, ten push-ups and a maze
  * while the mechanic repairs it. The plane tracks add a second height.
  */
 
-export const ROWS_PER_RACE = 12;
+/**
+ * Words per race. Was 12 (about 3.5 minutes); the 2026-12 log showed races left
+ * after half a minute and finished ones lasting 3.5 minutes, so a race is shorter now.
+ */
+export const ROWS_PER_RACE = 9;
 export const CRASHES_TO_PIT = 3;
 export const SQUATS = 10;
 
-/** Correct words → stars: 10 and more = 3, 7 = 2, 5 = 1. */
+/** Correct words of nine → stars: 8 and more = 3, 6 = 2, 4 = 1. */
 export function starsFor(correct: number): 0 | 1 | 2 | 3 {
-  if (correct >= 10) return 3;
-  if (correct >= 7) return 2;
-  if (correct >= 5) return 1;
+  if (correct >= 8) return 3;
+  if (correct >= 6) return 2;
+  if (correct >= 4) return 1;
   return 0;
 }
 
@@ -378,12 +383,12 @@ export const PRAISE_LINES = ['race.great', 'race.yes', 'race.welldone', 'goodjob
 /**
  * The race is also a straight number line 0–50 (Siegler & Ramani: linear board
  * games build the mental number line). Every right word moves the car one
- * step; after rows 4, 8 and 11 a booster with a sum that gets harder from
+ * step; after rows 3, 6 and 8 a booster with a sum that gets harder from
  * track to track: pick the bigger booster, add two boosters, compare two
  * pairs, or roll back after an oil puddle (headwind for the plane).
  */
 export const LINE_MAX = 50;
-export const BOOST_AFTER: readonly number[] = [3, 7, 10];
+export const BOOST_AFTER: readonly number[] = [2, 5, 7];
 
 export type BoostTask =
   /** Two boosters, take the bigger; then where do we land. */
@@ -542,3 +547,63 @@ export function mazeDistances(m: Maze, from: { x: number; y: number }): number[]
 export const mazeSize = (track: number): [number, number] => (track === 0 ? [5, 4] : track <= 2 ? [6, 5] : [7, 5]);
 
 export const PUSHUPS = 10;
+
+// ---------- repair from the event log ----------
+
+/** What the event log knows about the race (game id 'race'): best stars per track, races, cars won, level. */
+export interface RaceHistory {
+  stars: number[];
+  runs: number;
+  words: number;
+  cars: CarId[];
+  /** The child's track (0-based) after the last race, or −1 when no race logged one. */
+  level: number;
+}
+
+/**
+ * Rebuilds the race history from the event log (run.start has the track,
+ * run.end the stars, score, prize and level). The log is merged across devices
+ * without losses, so it is the safety net when a save was lost or replaced.
+ */
+export function historyFromEvents(events: readonly GameEvent[], tracks: readonly Track[] = CAR_TRACKS, game = 'race'): RaceHistory {
+  const trackOf = new Map<string, number>();
+  const h: RaceHistory = { stars: tracks.map(() => 0), runs: 0, words: 0, cars: [], level: -1 };
+  const known = new Set(CARS.map((c) => c.id));
+  let lastAt = 0;
+  for (const e of events) {
+    if (e.game !== game || !e.run) continue;
+    const d = e.data ?? {};
+    if (e.type === 'run.start' && typeof d.track === 'number') trackOf.set(e.run, d.track);
+    if (e.type !== 'run.end' || d.completed !== true) continue;
+    h.runs++;
+    if (typeof d.score === 'number') h.words += d.score;
+    const t = trackOf.get(e.run);
+    if (t !== undefined && t >= 0 && t < tracks.length && typeof d.stars === 'number') h.stars[t] = Math.max(h.stars[t]!, Math.min(3, d.stars));
+    if (typeof d.prize === 'string' && known.has(d.prize as CarId) && !h.cars.includes(d.prize as CarId)) h.cars.push(d.prize as CarId);
+    if (typeof d.level === 'number' && e.ts >= lastAt) {
+      lastAt = e.ts;
+      h.level = Math.max(0, Math.min(tracks.length - 1, Math.round(d.level)));
+    }
+  }
+  return h;
+}
+
+/**
+ * A save that knows less than the log (fewer races, fewer stars or cars) gets
+ * the log's best values; nothing the save already has is taken away.
+ * Returns undefined when the save is already complete.
+ */
+export function repairProgress(p: Progress, h: RaceHistory): Progress | undefined {
+  const stars = p.stars.map((s, i) => Math.max(s, h.stars[i] ?? 0));
+  const cars = [...new Set([...p.cars, ...h.cars])];
+  const behind = h.runs > p.runs || stars.some((s, i) => s !== p.stars[i]) || cars.length !== p.cars.length;
+  if (!behind) return undefined;
+  return {
+    ...p,
+    stars,
+    cars,
+    runs: Math.max(p.runs, h.runs),
+    words: Math.max(p.words, h.words),
+    level: p.runs === 0 && h.level >= 0 ? h.level : p.level,
+  };
+}

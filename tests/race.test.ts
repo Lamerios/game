@@ -1,12 +1,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { GameEvent } from '../src/core/analytics';
 import content from '../content/phrases.json';
 import { allClips, ENGLISH } from '../src/core/phrases';
 import { mulberry32 } from '../src/games/common/rng';
 import { PICTURES } from '../src/games/snake/logic';
 import {
   BOOST_AFTER, boosterTask, boostSteps, CARS, englishLines, freshProgress, isFlawless, landingOptions, LINE_MAX, makeMaze, mazeDistances, mazeSize,
-  isPractice, LEVEL_RULES, levelStats, nextCar, nitroPrice, practiceCoins, withLevel, numberWords, parseProgress, planRace, poolOf, PRAISE_LINES, recordRace, ROWS_PER_RACE, starsFor, STARTER_CARS, TRACKS, unlocked,
+  historyFromEvents, repairProgress, isPractice, LEVEL_RULES, levelStats, nextCar, nitroPrice, practiceCoins, withLevel, numberWords, parseProgress, planRace, poolOf, PRAISE_LINES, recordRace, ROWS_PER_RACE, starsFor, STARTER_CARS, TRACKS, unlocked,
   type RaceOutcome,
 } from '../src/games/race/logic';
 import { SKY_TRACKS } from '../src/games/flight/logic';
@@ -15,7 +16,7 @@ const outcome = (o: Partial<RaceOutcome>): RaceOutcome => ({ correct: 0, hits: [
 
 describe('race', () => {
   it('gives stars for 5, 7 and 10 right words', () => {
-    expect([0, 4, 5, 6, 7, 9, 10, 12].map(starsFor)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    expect([0, 3, 4, 5, 6, 7, 8, 9].map(starsFor)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
   });
 
   it('has a clip for every English line and every word on the boards', () => {
@@ -85,9 +86,9 @@ describe('race', () => {
   it('keeps the best stars, opens tracks in order, counts coins and remembers missed words', () => {
     let p = freshProgress();
     expect(unlocked(p, 1)).toBe(false);
-    let r = recordRace(p, 0, outcome({ correct: 8, hits: ['cat'], missed: ['dog', 'dog'], asked: ['cat', 'dog'] }));
+    let r = recordRace(p, 0, outcome({ correct: 6, hits: ['cat'], missed: ['dog', 'dog'], asked: ['cat', 'dog'] }));
     p = r.progress;
-    expect(r.coins).toBe(8);
+    expect(r.coins).toBe(6);
     expect(r.prize).toBeUndefined();
     expect(p.stars[0]).toBe(2);
     expect(p.misses.dog).toBe(2);
@@ -97,7 +98,7 @@ describe('race', () => {
     p = r.progress;
     expect(p.stars[0]).toBe(2);
     expect(p.misses.dog).toBe(1);
-    expect(p.coins).toBe(11);
+    expect(p.coins).toBe(9);
     expect(parseProgress(JSON.parse(JSON.stringify(p)))).toEqual(p);
     expect(parseProgress({ car: 'pink', stars: [9, 'x'], misses: { a: -1 } })).toEqual(freshProgress());
     expect(parseProgress({ nitro: 99 }).nitro).toBe(3);
@@ -136,7 +137,7 @@ describe('race', () => {
     expect(r.practice).toBe(true);
     expect(r.prize).toBeUndefined();
     expect(r.coins).toBe(practiceCoins(ROWS_PER_RACE));
-    expect(r.coins).toBe(6);
+    expect(r.coins).toBe(5);
     expect(r.progress.cars).toEqual(p.cars);
     // own track and above: the car and the bonus
     r = recordRace(p, 2, clean);
@@ -161,7 +162,7 @@ describe('race', () => {
   });
 
   it('counts cones and booster answers in the smart-level stats', () => {
-    expect(levelStats(outcome({ correct: 12, bumps: 2 }), 5, 6)).toEqual({ right: 17, total: 20 });
+    expect(levelStats(outcome({ correct: 8, bumps: 2 }), 5, 6)).toEqual({ right: 13, total: ROWS_PER_RACE + 8 });
     expect(LEVEL_RULES.maxLevel).toBe(TRACKS.length);
   });
 
@@ -247,5 +248,31 @@ describe('race maze', () => {
         expect(m.part).not.toEqual(m.exit);
       }
     }
+  });
+});
+
+describe('race save repair from the event log', () => {
+  const e = (ts: number, type: string, run: string, data: Record<string, string | number | boolean>): GameEvent => ({ v: 1, ts, app: 'a', game: 'race', type, run, data });
+  const log = [
+    e(1, 'run.start', 'r1', { track: 0 }), e(2, 'run.end', 'r1', { completed: true, stars: 3, score: 12, level: 1, prize: 'blue' }),
+    e(3, 'run.start', 'r2', { track: 1 }), e(4, 'run.end', 'r2', { completed: true, stars: 2, score: 9, level: 1 }),
+    e(5, 'run.start', 'r3', { track: 2 }), e(6, 'run.end', 'r3', { completed: false }),
+  ];
+
+  it('rebuilds stars, cars, races and level, and fills a lost save', () => {
+    const h = historyFromEvents(log);
+    expect(h).toMatchObject({ runs: 2, words: 21, cars: ['blue'], level: 1 });
+    expect(h.stars.slice(0, 3)).toEqual([3, 2, 0]);
+    // the 2026-12 export: an old-format save with no stars after many races
+    const lost = parseProgress({ car: 'blue', stars: [0, 0, 0], misses: {} });
+    const fixed = repairProgress(lost, h)!;
+    expect(fixed.stars.slice(0, 2)).toEqual([3, 2]);
+    expect(fixed.cars).toContain('blue');
+    expect(fixed).toMatchObject({ runs: 2, level: 1 });
+  });
+
+  it('never takes away what the save already has, and leaves a complete save alone', () => {
+    const full = { ...freshProgress(), stars: [3, 3, 1, 0, 0], runs: 5, words: 50, level: 2 };
+    expect(repairProgress(full, historyFromEvents(log))).toBeUndefined();
   });
 });

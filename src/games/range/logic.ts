@@ -73,7 +73,7 @@ export interface Achievements {
   rangeTopLevel: number;
 }
 
-const NOT_GAMES = new Set(['app', GAME_ID]);
+const NOT_GAMES = new Set(['app', 'daily', GAME_ID]);
 
 export function achievementsFrom(events: readonly GameEvent[]): Achievements {
   const stars = new Set<string>();

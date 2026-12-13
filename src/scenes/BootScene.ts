@@ -5,6 +5,7 @@ import { GameState } from '../game-state';
 import { setChildName } from '../core/phrases';
 import { onSynced, startSync, syncedProfile } from '../core/sync/sync';
 import { gameByHash } from '../games/registry';
+import { repairRaceSave } from '../games/race/repair';
 import { button, FONT, H, W } from './ui';
 
 /** Loads art and state, then opens the main menu (or the game named in the #hash). */
@@ -25,6 +26,7 @@ export class BootScene extends Phaser.Scene {
     // Newest progress from the family's other devices first (waits a few seconds at most, offline it skips).
     const [state] = await Promise.all([startSync().then(() => GameState.load()), voice.init()]);
     this.registry.set('state', state);
+    void repairRaceSave();
     onSynced((r) => {
       const p = syncedProfile(r);
       if (!p) return;

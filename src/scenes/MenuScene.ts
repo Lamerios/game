@@ -14,7 +14,12 @@ import {
 import type { GameState } from '../game-state';
 import { GAMES, type GameEntry } from '../games/registry';
 import { openParentGate } from '../parent/gate';
-import { FONT, H, W } from './ui';
+import { lastWarmup, needsWarmup, readWeek, WEEK_COINS, WEEK_GOAL, weekGame, weekOf, weekRuns, writeWeek } from '../core/daily';
+import { chooseOneMore, currentRest, REST_COINS, sinceLastPlay, BREAK_MS, takeRest } from '../core/playTime';
+import { addCoins } from '../core/treasure';
+import { readWordLog } from '../core/wordLog';
+import { WARMUP_POOL } from './DailyScene';
+import { button, FONT, H, W } from './ui';
 
 const OPENED_KEY = 'menu-opened';
 /** Tile size and the distance between tile centres in the carousel. */
@@ -112,6 +117,10 @@ export class MenuScene extends Phaser.Scene {
   private sayTimer?: Phaser.Time.TimerEvent;
   /** Taps on side tiles this visit; the first ones get the "tap again" hint. */
   private hinted = 0;
+  /** The soft-finish screen is up: tiles don't open. */
+  private resting = false;
+  private weekId?: string;
+  private weekHave = 0;
   private drag?: { x: number; pos: number; moved: boolean; from: number };
   private lastWheel = 0;
 
@@ -138,6 +147,8 @@ export class MenuScene extends Phaser.Scene {
     this.ready = false;
     this.leaving = false;
     this.hinted = 0;
+    this.resting = false;
+    this.weekId = undefined;
     this.games = GAMES.filter((g) => !g.hidden);
     this.drawBackdrop();
 
@@ -190,6 +201,32 @@ export class MenuScene extends Phaser.Scene {
     const ids = this.games.map((g) => g.id);
     const just = lastPlayed(map);
     this.tipId = pickTip(ids, map, { fresh: this.games.filter((g) => g.isNew && !opened.includes(g.id) && !progressOf(map, g.id).plays).map((g) => g.id), lastPlayed: just });
+    // The task of the week: one favourite game, three finished games for a cup.
+    const now = Date.now();
+    const week = weekOf(now);
+    this.weekId = weekGame(week, ids);
+    const save = readWeek();
+    let weekLine: Utterance | undefined;
+    if (this.weekId) {
+      this.weekHave = weekRuns(await analytics.all(), this.weekId, now);
+      if (!this.scene.isActive()) return;
+      const cup = !save.cups.includes(week) && this.weekHave >= WEEK_GOAL;
+      if (cup) {
+        addCoins(WEEK_COINS);
+        writeWeek({ ...save, cups: [...save.cups, week], told: week });
+        track('menu', 'week.cup', { game: this.weekId, week });
+        weekLine = phrase('rumb.week.done');
+        this.time.delayedCall(900, () => this.cupFx());
+      } else if (!save.cups.includes(week)) {
+        this.tipId = this.weekId;
+        if (save.told !== week) {
+          writeWeek({ ...save, told: week });
+          track('menu', 'week.task', { game: this.weekId, week });
+          const g = this.games.find((x) => x.id === this.weekId);
+          if (g) weekLine = join(phrase('rumb.week.new'), gameLine(g));
+        }
+      }
+    }
     const tipIndex = Math.max(0, ids.indexOf(this.tipId ?? ''));
 
     this.drawRumb();
@@ -198,6 +235,7 @@ export class MenuScene extends Phaser.Scene {
     this.drawArrows();
     this.drawDots();
     this.drawTipBadge();
+    this.drawWeekBadge();
     this.bindInput();
 
     // The row slides in from where the child last was (or the start) to Rumb's tip.
@@ -218,9 +256,109 @@ export class MenuScene extends Phaser.Scene {
     });
     this.refreshFocus();
 
+    const rest = currentRest(now);
+    if (rest !== 'play') {
+      this.showRest(rest);
+      return;
+    }
     const tipGame = this.games[tipIndex];
-    const line = tipGame ? join(phrase('rumb.menu.tip'), gameLine(tipGame)) : phrase('rumb.menu.hello');
+    const line = weekLine ?? (tipGame ? join(phrase('rumb.menu.tip'), gameLine(tipGame)) : phrase('rumb.menu.hello'));
     this.say(first ? join(phrase('rumb.menu.hello'), line) : line);
+  }
+
+  // ---------- task of the week ----------
+
+  /** A cup ribbon on the week's game: «Неделя 1/3». */
+  private drawWeekBadge() {
+    const t = this.tiles.find((x) => x.game.id === this.weekId);
+    if (!t) return;
+    const done = readWeek().cups.includes(weekOf(Date.now()));
+    const c = this.add.container(0, TILE_H / 2 - 44);
+    const g = this.add.graphics();
+    g.fillStyle(done ? 0x2dc653 : 0xffb703).fillRoundedRect(-120, -22, 240, 44, 22).lineStyle(4, 0x14365a).strokeRoundedRect(-120, -22, 240, 44, 22);
+    const label = done ? '🏆 Кубок недели!' : `🏆 Неделя: ${Math.min(this.weekHave, WEEK_GOAL)} из ${WEEK_GOAL}`;
+    c.add([g, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '23px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
+    t.box.add(c);
+  }
+
+  private cupFx() {
+    if (!this.scene.isActive()) return;
+    const cup = this.add.text(W / 2, H / 2, '🏆', { fontSize: '200px' }).setOrigin(0.5).setDepth(900).setScale(0);
+    this.tweens.add({ targets: cup, scale: 1, duration: 500, ease: 'Back.easeOut', hold: 1400, yoyo: true, onComplete: () => cup.destroy() });
+  }
+
+  // ---------- soft finish ----------
+
+  /**
+   * Time is up (core/playTime.ts). 'offer': a chest for stopping now, or one more
+   * game. 'final': only the rest; after a 15-minute break the menu comes back.
+   */
+  private showRest(kind: 'offer' | 'final') {
+    this.resting = true;
+    track('menu', 'rest.show', { kind });
+    const layer: Phaser.GameObjects.GameObject[] = [];
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(800);
+      layer.push(o);
+      return o;
+    };
+    add(this.add.rectangle(W / 2, H / 2, W, H, 0x0b2233, 0.94).setInteractive());
+    add(this.add.image(W / 2, 230, 'char-rumb').setDisplaySize(200, 200));
+    const chest = add(this.add.image(W / 2, 420, 'crate').setDisplaySize(170, 170));
+    this.tweens.add({ targets: chest, angle: { from: -4, to: 4 }, yoyo: true, repeat: -1, duration: 500 });
+    add(this.add.text(W / 2, 100, 'Пора отдохнуть, капитан!', { fontFamily: FONT, fontSize: '46px', color: '#ffd166', fontStyle: 'bold', stroke: '#14365a', strokeThickness: 9 }).setOrigin(0.5));
+    const close = () => layer.forEach((o) => o.destroy());
+    const rest = () => {
+      close();
+      takeRest();
+      addCoins(REST_COINS);
+      track('menu', 'rest.take', { kind, coins: REST_COINS });
+      this.sleepScreen();
+    };
+    add(button(this, W / 2 + (kind === 'offer' ? -200 : 0), 590, 'Сундук и отдых', rest, { w: 380, h: 96, color: 0xe09f3e }));
+    // Keyboard, gamepad and TV remote: Enter takes the chest.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Enter' && e.code !== 'Space') return;
+      this.input.keyboard?.off('keydown', onKey);
+      if (this.resting && layer[0]?.active) rest();
+    };
+    this.input.keyboard?.on('keydown', onKey);
+    if (kind === 'offer') {
+      add(button(this, W / 2 + 230, 590, 'Ещё одну игру', () => {
+        close();
+        chooseOneMore();
+        track('menu', 'rest.more');
+        this.resting = false;
+        this.say(phrase('rumb.rest.more'));
+      }, { w: 340, h: 84, color: 0x6c757d }));
+    }
+    this.say(phrase(kind === 'offer' ? 'rumb.rest.offer' : 'rumb.rest.final'));
+  }
+
+  /** «До встречи»: Rumb sleeps; after a real break the menu opens again by itself. */
+  private sleepScreen() {
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(800);
+      return o;
+    };
+    add(this.add.rectangle(W / 2, H / 2, W, H, 0x081a2b, 0.92).setInteractive());
+    const r = add(this.add.image(W / 2, 300, 'char-rumb').setDisplaySize(220, 220).setAngle(-12));
+    this.tweens.add({ targets: r, y: 310, yoyo: true, repeat: -1, duration: 1600, ease: 'Sine.easeInOut' });
+    add(this.add.text(W / 2 + 140, 190, 'z z z', { fontFamily: FONT, fontSize: '48px', color: '#ffffff' }).setAlpha(0.8));
+    add(this.add.text(W / 2, 520, 'Отдыхаем. Кораблю тоже нужен отдых!', { fontFamily: FONT, fontSize: '38px', color: '#ffffff' }).setOrigin(0.5));
+    const left = add(this.add.text(W / 2, 590, '', { fontFamily: FONT, fontSize: '28px', color: '#9ad1ff' }).setOrigin(0.5));
+    this.say(phrase('rumb.rest.bye'));
+    const tick = () => {
+      const wait = BREAK_MS - sinceLastPlay();
+      if (wait <= 0) {
+        this.say(phrase('rumb.rest.back'));
+        this.time.delayedCall(2500, () => this.scene.restart());
+        return;
+      }
+      left.setText(`Снова в море через ${Math.ceil(wait / 60000)} мин`);
+      this.time.delayedCall(20000, tick);
+    };
+    tick();
   }
 
   // ---------- backdrop ----------
@@ -649,7 +787,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private open(g: GameEntry, via: 'tap' | 'key') {
-    if (this.leaving) return;
+    if (this.leaving || this.resting) return;
     this.leaving = true;
     const opened = readOpened();
     if (!opened.includes(g.id)) {
@@ -666,7 +804,11 @@ export class MenuScene extends Phaser.Scene {
     if (t) this.tweens.add({ targets: t.box, scale: 1.12, duration: 160, yoyo: true });
     this.time.delayedCall(180, () => {
       this.cameras.main.fadeOut(220, 11, 34, 51);
-      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(g.scene, g.data));
+      // First game of the day with words due: a short warm-up first, then the game picked.
+      const warm = g.id !== 'logbook' && needsWarmup(lastWarmup(), readWordLog(), WARMUP_POOL, Date.now());
+      this.cameras.main.once('camerafadeoutcomplete', () =>
+        warm ? this.scene.start('Daily', { next: g.scene, nextData: g.data }) : this.scene.start(g.scene, g.data),
+      );
     });
   }
 }

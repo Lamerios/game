@@ -643,8 +643,16 @@ export class RangeScene extends Phaser.Scene {
       this.tweens.add({ targets: tg.view, angle: { from: -12, to: 12 }, yoyo: true, repeat: 2, duration: 80, onComplete: () => tg.view.setAngle(0) });
       if (tg.face.kind === 'word') say.push(english(tg.face.id));
       else if (tg.face.kind === 'number') say.push(english(`n${tg.face.n}`));
+      // A shape: name what was hit ("red triangle"), so the contrast with the task is heard.
+      else if (tg.face.kind === 'shape' && t.kind === 'attr' && !t.not) {
+        const f = tg.face;
+        say.push(join(...[t.size ? f.size : undefined, f.color, f.shape].filter((x) => x !== undefined).map((w) => english(w as string))));
+      }
     }
     say.push(phrase('walrus.range.wrong'));
+    // The colour was the slip (2026-12: «blue triangle» → the red one 18 times): the colour word alone first.
+    const hitFace = t.kind === 'attr' ? this.targets[hit]?.face : undefined;
+    if (t.kind === 'attr' && t.color && hitFace?.kind === 'shape' && hitFace.color !== t.color) say.push(english(t.color));
     say.push(...this.promptOf(t).say);
     // After two misses the right target lights up, so the child is never stuck.
     if (wrong >= 2) this.hint(t);
@@ -673,7 +681,7 @@ export class RangeScene extends Phaser.Scene {
     this.targets = [];
     this.task = undefined;
     const stars = starsFor(this.right, this.total, this.reloaded);
-    const d = nextLevelSmart(GAME_ID, this.level, statsFromRun(this.run, this.right, this.total), { maxLevel: MAX_LEVEL, up: 0.85, down: 0.5 });
+    const d = nextLevelSmart(GAME_ID, this.level, { ...statsFromRun(this.run, this.right, this.total), stars }, { maxLevel: MAX_LEVEL, up: 0.85, down: 0.5 });
     this.run?.end({ completed: true, stars, score: this.right, total: this.total, level: this.level, weapon: this.save.weapon, reloaded: this.reloaded, ...levelLog(d) });
     this.run = undefined;
     const from = this.level;

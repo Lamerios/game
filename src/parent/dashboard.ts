@@ -6,6 +6,8 @@ import type { GameState } from '../game-state';
 import { GAMES, SKILL_LABEL, gameById } from '../games/registry';
 import { WORDS } from '../games/snake/logic';
 import { firstTries, loadStats } from '../core/wordStats';
+import { LEARNT_BOX, summary as wordSummary } from '../core/wordLog';
+import { grantMoreTime, PLAY_LIMITS, playLimit, setPlayLimit, sittingMinutes } from '../core/playTime';
 import { normalizeCode, prettyCode } from '../core/sync/merge';
 import { createFamily, familyLink, readConfig, setCode, setUrl, syncAvailable, syncNow, syncUrl } from '../core/sync/sync';
 
@@ -17,7 +19,7 @@ import { createFamily, familyLink, readConfig, setCode, setUrl, syncAvailable, s
 
 export const BUILD: string = import.meta.env.VITE_BUILD ?? 'dev';
 
-const EXTRA_GAMES: Record<string, string> = { voyage: 'Кругосветка', app: 'Приложение', menu: 'Меню', parent: 'Родители' };
+const EXTRA_GAMES: Record<string, string> = { voyage: 'Кругосветка', daily: 'Разминка', app: 'Приложение', menu: 'Меню', parent: 'Родители' };
 export const gameName = (id: string) => gameById(id)?.title ?? EXTRA_GAMES[id] ?? id;
 
 const RU = new Map(WORDS.map((w) => [w.id, w.ru]));
@@ -105,7 +107,7 @@ function readLocal<T>(key: string): T | undefined {
 }
 
 /** Game data that lives in localStorage (per-game progress), included in the export. */
-const LOCAL_KEYS = ['snake-words', 'english-words', 'word-log', 'parcel-progress', 'parcel-route-level', 'race-progress', 'flight-progress', 'menu-opened', 'yunga-smart-level', 'yunga-progress'];
+const LOCAL_KEYS = ['snake-words', 'english-words', 'word-log', 'parcel-progress', 'parcel-route-level', 'race-progress', 'flight-progress', 'menu-opened', 'yunga-smart-level', 'yunga-progress', 'yunga-sitting', 'yunga-play-limit', 'yunga-daily', 'yunga-week'];
 
 export function openDashboard(state: GameState, onChange: () => void) {
   if (document.querySelector('.pd')) return;
@@ -171,6 +173,7 @@ export function openDashboard(state: GameState, onChange: () => void) {
 
   const overview = (r: Report) => {
     const t = r.totals;
+    const w = wordSummary();
     const days: string[] = [];
     const n = period || Math.max(7, Math.min(60, r.byDay.length));
     for (let i = n - 1; i >= 0; i--) days.push(dayKey(Date.now() - i * 86400000));
@@ -203,6 +206,12 @@ export function openDashboard(state: GameState, onChange: () => void) {
         <div class="kpi"><b style="color:${color(t.attempts ? t.firstTry / t.attempts : 0.8)}">${t.attempts ? `${pct(t.firstTry, t.attempts)}%` : '—'}</b><span>с первого раза (цель 70–90%)</span></div>
         <div class="kpi"><b>${sec(t.medianMs)}</b><span>медиана времени ответа</span></div>
       </div>
+      <div class="row">
+        <div class="kpi"><b>${w.learnt} из ${w.met}</b><span>английских слов выучено (дожили до ${LEARNT_BOX}-й ступени повторения)</span></div>
+        <div class="kpi"><b>${w.due}</b><span>слов ждут повторения сегодня</span></div>
+        <div class="kpi"><b style="color:${t.longSittings > t.sittings / 3 ? '#f77f00' : '#14213d'}">${t.sittings ? `${minutes(t.sittingMedianMs ?? 0)} мин` : '—'}</b><span>обычный подход без перерыва · длинных (> 30 мин): ${t.longSittings} из ${t.sittings}</span></div>
+        <div class="kpi"><b>${t.runs - t.peeks ? `${pct(t.abandoned, t.runs - t.peeks)}%` : '—'}</b><span>начатых игр брошено (только заглянул: ${t.peeks})</span></div>
+      </div>
       <section><h2>Что заметно</h2>${r.signals.length ? r.signals.map((s) => `<div class="sig ${s.level}">${esc(s.text)}</div>`).join('') : '<p class="muted">Пока мало данных: сигналы появятся после нескольких игр.</p>'}</section>
       <section><h2>Минут в день</h2><div class="bars">${bars}</div></section>
       <section><h2>По навыкам</h2><table>${[...skillAgg.entries()]
@@ -214,7 +223,7 @@ export function openDashboard(state: GameState, onChange: () => void) {
     const rows = r.byGame
       .map((g) => `<tr>
         <td><b>${esc(gameName(g.game))}</b><br><span class="muted">последний раз ${g.lastTs ? fmtTime(g.lastTs) : '—'}</span></td>
-        <td class="n">${g.runs}</td><td class="n">${g.completed}${g.abandoned ? ` <span class="muted">/ брошено ${g.abandoned}</span>` : ''}</td>
+        <td class="n">${g.runs}</td><td class="n">${g.completed}${g.abandoned ? ` <span class="muted">/ брошено ${g.abandoned}${g.quitAfterMiss ? `, после ошибки ${g.quitAfterMiss}` : ''}</span>` : ''}${g.peeks ? `<br><span class="muted">заглянул ${g.peeks}</span>` : ''}</td>
         <td class="n">${minutes(g.playMs)}</td><td class="n">${g.attempts}</td><td style="min-width:140px">${meter(g.firstTry, g.attempts)}</td>
         <td class="n">${sec(g.medianMs)}</td><td class="n">${g.avgStars?.toFixed(1) ?? '—'}</td>
         <td>${[g.repeats && `повторов ${g.repeats}`, g.hints && `подсказок ${g.hints}`, g.pitStops && `пит-стопов ${g.pitStops}`].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join('')}</td>
@@ -310,6 +319,12 @@ export function openDashboard(state: GameState, onChange: () => void) {
       </div>
       <p class="muted">Событий в журнале: ${events.length}. Хранится не больше 60 000 последних.</p>
     </section>
+    <section><h2>Время игры</h2>
+      <p>Мягкий финиш: когда подход без перерыва дольше выбранного, Румб предлагает отдохнуть и дарит сундук за то, что вовремя причалил. Одну игру сверху можно доиграть. Перерыв 15 минут начинает новый подход.</p>
+      <div class="row">${PLAY_LIMITS.map((m) => `<button data-limit="${m}" class="${m === playLimit() ? 'on' : ''}">${m ? `${m} мин` : 'Выключено'}</button>`).join(' ')}</div>
+      <p class="muted">Сейчас подход идёт ${sittingMinutes()} мин.</p>
+      <div class="row"><button data-act="more-time">Разрешить ещё 15 минут сейчас</button></div>
+    </section>
     <section><h2>Кругосветка</h2>
       <div class="row">
         ${!state.gate().allowed ? '<button data-act="grant">Разрешить ещё одно плавание сегодня</button>' : '<span class="muted">Сегодня плавание доступно.</span>'}
@@ -364,6 +379,12 @@ export function openDashboard(state: GameState, onChange: () => void) {
     if (!el) return;
     if (el.dataset.period !== undefined) {
       period = Number(el.dataset.period) as Period;
+      return render();
+    }
+    if (el.dataset.limit !== undefined) {
+      setPlayLimit(Number(el.dataset.limit));
+      track('parent', 'play.limit', { minutes: Number(el.dataset.limit) });
+      toast(Number(el.dataset.limit) ? `Мягкий финиш через ${el.dataset.limit} мин` : 'Мягкий финиш выключен');
       return render();
     }
     if (el.dataset.tab) {
@@ -433,6 +454,12 @@ export function openDashboard(state: GameState, onChange: () => void) {
         toast(url ? 'Адрес сохранён' : 'Адрес сброшен');
         return render();
       }
+      case 'more-time':
+        grantMoreTime();
+        track('parent', 'play.more');
+        changed = true;
+        toast('Ещё 15 минут разрешено');
+        return render();
       case 'grant':
         await state.grantSession();
         changed = true;
