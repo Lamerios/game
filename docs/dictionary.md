@@ -38,3 +38,7 @@ themeWords('sea');                  // подборка по интересам:
 
 `tests/dictionary.test.ts` проверяет, что у каждого слова есть текст и картинка,
 а списки уровней и тем ссылаются на настоящие слова.
+
+## Чувства (2026-12-13)
+
+16 слов категории `feeling` (тема `feelings`). Картинки — портреты команды из `src/art/emotions.ts`, а не эмодзи Fluent; перерисовать: `npx tsx tools/emotion_pictures.ts`. Игра с ними: `docs/feelings.md`.

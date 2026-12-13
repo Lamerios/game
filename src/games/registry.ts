@@ -6,6 +6,7 @@ import { weaponSvg } from './range/art';
 import { TORPEDO_ICON } from './torpedo/art';
 import { MACHINE_ICON } from './machine/art';
 import { CABINS_ICON } from './cabins/art';
+import { feelingsIcon } from '../art/emotions';
 
 /**
  * Every game on the main menu. To add a game: add its scene to main.ts and one
@@ -206,6 +207,16 @@ export const GAMES: GameEntry[] = [
     skills: ['english', 'attention', 'space', 'math'],
     color: 0x2f7f84,
     icon: { key: 'menu-torpedo', svg: TORPEDO_ICON },
+    isNew: true,
+  },
+  {
+    id: 'feelings',
+    scene: 'Feelings',
+    title: 'Настроение команды',
+    subtitle: 'Чувства по-английски',
+    skills: ['english', 'attention', 'memory'],
+    color: 0x7b2cbf,
+    icon: { key: 'menu-feelings', svg: feelingsIcon() },
     isNew: true,
   },
 ];
