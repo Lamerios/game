@@ -44,7 +44,8 @@ export function runStars(data: GameEvent['data']): number {
 
 /** Adds one event to the map (in place). Only run.start / run.end matter. */
 export function addEvent(map: ProgressMap, e: GameEvent): void {
-  if (e.game === 'app' || e.game === 'menu') return;
+  // The shop spends stars, it never earns them.
+  if (e.game === 'app' || e.game === 'menu' || e.game === 'shop') return;
   if (e.type !== 'run.start' && e.type !== 'run.end') return;
   const p = (map[e.game] ??= { stars: 0, plays: 0, last: 0 });
   p.last = Math.max(p.last, e.ts);

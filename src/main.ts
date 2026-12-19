@@ -20,6 +20,7 @@ import { CrewScene } from './games/crew/CrewScene';
 import { RangeScene } from './games/range/RangeScene';
 import { TorpedoScene } from './games/torpedo/TorpedoScene';
 import { FeelingsScene } from './games/feelings/FeelingsScene';
+import { ShopScene } from './games/shop/ShopScene';
 import { JamScene } from './games/jam/JamScene';
 import { MachineScene } from './games/machine/MachineScene';
 import { CabinsScene } from './games/cabins/CabinsScene';
@@ -53,7 +54,7 @@ const game = new Phaser.Game({
   backgroundColor: COLORS.night,
   antialias: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, MenuScene, HarborScene, MapScene, IslandScene, CourseScene, NoteScene, HoldScene, ChessScene, PuzzleScene, BarrelsScene, GullsScene, BuoysScene, NightScene, StoryScene, LockScene, SnakeScene, ParcelScene, RaceScene, FlightScene, LogbookScene, AnchorScene, GalleyScene, MapPuzzleScene, ShipyardScene, CrewScene, JamScene, MachineScene, CabinsScene, RangeScene, TorpedoScene, FeelingsScene, WordStatsScene, DailyScene],
+  scene: [BootScene, MenuScene, HarborScene, MapScene, IslandScene, CourseScene, NoteScene, HoldScene, ChessScene, PuzzleScene, BarrelsScene, GullsScene, BuoysScene, NightScene, StoryScene, LockScene, SnakeScene, ParcelScene, RaceScene, FlightScene, LogbookScene, AnchorScene, GalleyScene, MapPuzzleScene, ShipyardScene, CrewScene, JamScene, MachineScene, CabinsScene, RangeScene, TorpedoScene, FeelingsScene, WordStatsScene, DailyScene, ShopScene],
 });
 
 // Offline copy of the game and updates (docs/offline.md). A downloaded new version switches on
