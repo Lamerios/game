@@ -9,6 +9,7 @@ import { firstTries, loadStats } from '../core/wordStats';
 import { LEARNT_BOX, summary as wordSummary } from '../core/wordLog';
 import { grantMoreTime, PLAY_LIMITS, playLimit, setPlayLimit, sittingMinutes } from '../core/playTime';
 import { normalizeCode, prettyCode } from '../core/sync/merge';
+import { applyUpdateNow, BUILD, checkForUpdate, offlineStatus } from '../core/offline';
 import { createFamily, familyLink, readConfig, setCode, setUrl, syncAvailable, syncNow, syncUrl } from '../core/sync/sync';
 
 /**
@@ -17,7 +18,7 @@ import { createFamily, familyLink, readConfig, setCode, setUrl, syncAvailable, s
  * event log; nothing is sent anywhere.
  */
 
-export const BUILD: string = import.meta.env.VITE_BUILD ?? 'dev';
+export { BUILD };
 
 const EXTRA_GAMES: Record<string, string> = { voyage: 'Кругосветка', daily: 'Разминка', app: 'Приложение', menu: 'Меню', parent: 'Родители' };
 export const gameName = (id: string) => gameById(id)?.title ?? EXTRA_GAMES[id] ?? id;
@@ -159,6 +160,7 @@ export function openDashboard(state: GameState, onChange: () => void) {
       </header>
       <nav>${TABS.map(([t, l]) => `<button data-tab="${t}" class="${t === tab ? 'on' : ''}">${l}</button>`).join('')}</nav>
       <main>${body(r)}</main>`;
+    if (tab === 'data') void fillOffline();
   };
 
   const body = (r: Report): string => {
@@ -303,11 +305,47 @@ export function openDashboard(state: GameState, onChange: () => void) {
         <button data-act="sync-copy">Скопировать ссылку для другого устройства</button>
         <button class="danger" data-act="sync-off">Отключить на этом устройстве</button>
       </div>
-      ${last}${server}</section>`;
+      ${last}${unsent()}${server}</section>`;
+  };
+
+  /** Events recorded here after the last upload: they wait for the network. */
+  const unsent = () => {
+    const pushed = readConfig().pushed;
+    if (!pushed) return '';
+    const n = events.filter((e) => e.ts > pushed).length;
+    return `<p class="muted">${n ? `Ждут отправки: ${n} записей (уйдут, когда появится интернет)` : 'Всё отправлено.'}</p>`;
+  };
+
+  const OFFLINE_ID = 'pd-offline';
+  const offlineSection = () => `<section id="${OFFLINE_ID}"><h2>Игра без интернета и обновления</h2><p class="muted">Проверяю…</p></section>`;
+  const fillOffline = async () => {
+    const s = await offlineStatus();
+    const box = root.querySelector(`#${OFFLINE_ID}`);
+    if (!box) return;
+    const rows: string[] = [];
+    const dl = s.downloading;
+    if (!s.supported) {
+      rows.push('<p>Этот браузер не умеет хранить игру для игры без интернета.</p>');
+    } else if (s.ready) {
+      rows.push('<p>Игра сохранена на этом устройстве и откроется без интернета. На телефоне поставьте её на главный экран: меню Chrome ⋮ → «Установить приложение» (или «Добавить на главный экран»). Тогда она запускается как приложение, во весь экран.</p>');
+      if (dl) rows.push(`<p class="muted">Скачиваю новую версию: ${dl.done} из ${dl.total} файлов.</p>`);
+    } else if (dl) {
+      rows.push(`<p>Скачиваю игру для игры без интернета: ${dl.done} из ${dl.total} файлов. Лучше по Wi-Fi; если прервётся, докачается при следующем запуске.</p>`);
+    } else {
+      rows.push('<p>Готовлю игру для игры без интернета… Откройте этот раздел ещё раз через минуту.</p>');
+    }
+    rows.push(`<p class="muted">Версия: ${esc(s.build)}.${s.persisted === false ? ' Браузер может удалить сохранённую игру при нехватке места; на главном экране он её бережёт.' : ''}</p>`);
+    rows.push(s.updateReady
+      ? `<p><b>Скачана новая версия ${esc(s.updateReady)}.</b> Она включится при следующем запуске игры.</p><div class="row"><button class="primary" data-act="update-now">Обновить сейчас</button></div>`
+      : `<div class="row"><button data-act="update-check">Проверить обновления</button></div>`);
+    box.innerHTML = `<h2>Игра без интернета и обновления</h2>${rows.join('')}`;
+    // Show the download moving while the section is open.
+    if (dl) setTimeout(() => root.contains(box) && void fillOffline(), 2000);
   };
 
   const dataTab = () => `
     ${syncSection()}
+    ${offlineSection()}
     <section><h2>Выгрузка для анализа</h2>
       <p>Все данные хранятся только в этом браузере. Выгрузите файл и пришлите его Claude для следующего витка улучшений: JSON — полный (события, прогресс плавания, прогресс мини-игр), CSV — таблица событий для Excel/Google Sheets, отчёт — сводка в Markdown.</p>
       <div class="row">
@@ -454,6 +492,17 @@ export function openDashboard(state: GameState, onChange: () => void) {
         toast(url ? 'Адрес сохранён' : 'Адрес сброшен');
         return render();
       }
+      case 'update-now':
+        track('parent', 'app.update', { how: 'now' });
+        if (!(await applyUpdateNow())) toast('Новой версии пока нет');
+        return;
+      case 'update-check':
+        el.disabled = true;
+        el.textContent = 'Проверяю…';
+        await checkForUpdate();
+        // The browser downloads a new version in the background: give it a moment to start.
+        await new Promise((r) => setTimeout(r, 1500));
+        return void fillOffline();
       case 'more-time':
         grantMoreTime();
         track('parent', 'play.more');
