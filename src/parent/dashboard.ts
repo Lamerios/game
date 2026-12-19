@@ -9,6 +9,8 @@ import { firstTries, loadStats } from '../core/wordStats';
 import { LEARNT_BOX, summary as wordSummary } from '../core/wordLog';
 import { grantMoreTime, PLAY_LIMITS, playLimit, setPlayLimit, sittingMinutes } from '../core/playTime';
 import { normalizeCode, prettyCode } from '../core/sync/merge';
+import { balanceOf, findItem, handOver, loadPrizes, loadShop, MAX_PRIZE_PRICE, savePrizes, saveShop, type Prize } from '../core/shop';
+import { progressFromEvents, totalStars } from '../core/menuProgress';
 import { applyUpdateNow, BUILD, checkForUpdate, offlineStatus } from '../core/offline';
 import { createFamily, familyLink, readConfig, setCode, setUrl, syncAvailable, syncNow, syncUrl } from '../core/sync/sync';
 
@@ -108,7 +110,7 @@ function readLocal<T>(key: string): T | undefined {
 }
 
 /** Game data that lives in localStorage (per-game progress), included in the export. */
-const LOCAL_KEYS = ['snake-words', 'english-words', 'word-log', 'parcel-progress', 'parcel-route-level', 'race-progress', 'flight-progress', 'menu-opened', 'yunga-smart-level', 'yunga-progress', 'yunga-sitting', 'yunga-play-limit', 'yunga-daily', 'yunga-week'];
+const LOCAL_KEYS = ['snake-words', 'english-words', 'word-log', 'parcel-progress', 'parcel-route-level', 'race-progress', 'flight-progress', 'menu-opened', 'yunga-smart-level', 'yunga-progress', 'yunga-sitting', 'yunga-play-limit', 'yunga-daily', 'yunga-week', 'yunga-shop', 'yunga-shop-prizes'];
 
 export function openDashboard(state: GameState, onChange: () => void) {
   if (document.querySelector('.pd')) return;
@@ -363,6 +365,7 @@ export function openDashboard(state: GameState, onChange: () => void) {
       <p class="muted">Сейчас подход идёт ${sittingMinutes()} мин.</p>
       <div class="row"><button data-act="more-time">Разрешить ещё 15 минут сейчас</button></div>
     </section>
+    ${shopSection()}
     <section><h2>Кругосветка</h2>
       <div class="row">
         ${!state.gate().allowed ? '<button data-act="grant">Разрешить ещё одно плавание сегодня</button>' : '<span class="muted">Сегодня плавание доступно.</span>'}
@@ -371,6 +374,30 @@ export function openDashboard(state: GameState, onChange: () => void) {
     </section>
     <section><h2>Журнал событий</h2><button class="danger" data-act="clear">Очистить журнал событий</button>
       <p class="muted">Прогресс игр при этом не стирается.</p></section>`;
+
+  /** «Лавка Пломбира»: the balance, the piggy bank and real-life prizes the parent promises. */
+  const shopSection = () => {
+    const shop = loadShop();
+    const prizes = loadPrizes();
+    const earned = totalStars(progressFromEvents(events));
+    const goal = findItem(shop.goal, prizes);
+    const fed = Object.values(shop.fed).reduce((a, b) => a + b, 0);
+    const claimed = shop.claimed.map((id) => prizes.find((p) => p.id === id)).filter((p): p is Prize => !!p);
+    return `<section><h2>Лавка Пломбира (звёзды)</h2>
+      <p>Звёзды из игр — деньги лавки. Ребёнок платит монетами 10, 5 и 1 и сам считает сдачу; если не хватает, считает, сколько ещё накопить, и вещь попадает в копилку.</p>
+      <p>Заработано: <b>${earned}</b> ★ · потрачено: <b>${shop.spent}</b> ★ · в кошельке: <b>${balanceOf(earned, shop)}</b> ★${goal ? ` · копит на: <b>${esc(goal.ru)}</b> (${goal.price} ★)` : ''}</p>
+      <p class="muted">Вещей в каюте: ${shop.owned.length}, угощений команде: ${fed}.</p>
+      ${claimed.length ? `<p><b>Куплено, нужно выдать:</b></p>${claimed.map((p) => `<div class="row"><span>🎁 ${esc(p.name)} (${p.price} ★)</span> <button data-prize-give="${esc(p.id)}">Выдал(а)</button></div>`).join('')}` : ''}
+      <p><b>Призы от родителей</b> — настоящие награды, на которые ребёнок копит звёзды (поход в кино, новая книжка). Появляются в лавке на полке «Призы».</p>
+      ${prizes.map((p) => `<div class="row"><span>🎁 ${esc(p.name)} — ${p.price} ★</span> <button class="danger" data-prize-del="${esc(p.id)}">Убрать</button></div>`).join('')}
+      <div class="row" style="margin-top:8px">
+        <input data-prize="name" maxlength="40" placeholder="Что пообещать (например, поход в кино)" style="flex:1 1 260px;font:inherit;padding:8px;border-radius:10px;border:1px solid #dde3ea">
+        <input data-prize="price" type="number" min="1" max="${MAX_PRIZE_PRICE}" placeholder="Цена в ★" style="width:120px;font:inherit;padding:8px;border-radius:10px;border:1px solid #dde3ea">
+        <button class="primary" data-act="prize-add">Добавить приз</button>
+      </div>
+      <p class="muted">Подсказка по цене: за день игры обычно набирается 20–30 ★.</p>
+    </section>`;
+  };
 
   const download = (name: string, mime: string, text: string) => {
     const a = document.createElement('a');
@@ -423,6 +450,18 @@ export function openDashboard(state: GameState, onChange: () => void) {
       setPlayLimit(Number(el.dataset.limit));
       track('parent', 'play.limit', { minutes: Number(el.dataset.limit) });
       toast(Number(el.dataset.limit) ? `Мягкий финиш через ${el.dataset.limit} мин` : 'Мягкий финиш выключен');
+      return render();
+    }
+    if (el.dataset.prizeDel !== undefined) {
+      savePrizes(loadPrizes().filter((p) => p.id !== el.dataset.prizeDel));
+      track('parent', 'prize.delete');
+      toast('Приз убран');
+      return render();
+    }
+    if (el.dataset.prizeGive !== undefined) {
+      saveShop(handOver(loadShop(), el.dataset.prizeGive));
+      track('parent', 'prize.given');
+      toast('Отмечено: приз выдан');
       return render();
     }
     if (el.dataset.tab) {
@@ -503,6 +542,18 @@ export function openDashboard(state: GameState, onChange: () => void) {
         // The browser downloads a new version in the background: give it a moment to start.
         await new Promise((r) => setTimeout(r, 1500));
         return void fillOffline();
+      case 'prize-add': {
+        const name = ((root.querySelector('input[data-prize=name]') as HTMLInputElement | null)?.value ?? '').trim();
+        const price = Math.floor(Number((root.querySelector('input[data-prize=price]') as HTMLInputElement | null)?.value));
+        if (!name || !(price >= 1 && price <= MAX_PRIZE_PRICE)) {
+          toast(`Нужны название и цена от 1 до ${MAX_PRIZE_PRICE} ★`);
+          return;
+        }
+        savePrizes([...loadPrizes(), { id: `prize-${Date.now().toString(36)}`, name, price }]);
+        track('parent', 'prize.add', { price });
+        toast('Приз добавлен в лавку');
+        return render();
+      }
       case 'more-time':
         grantMoreTime();
         track('parent', 'play.more');

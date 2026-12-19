@@ -34,7 +34,8 @@ export class BootScene extends Phaser.Scene {
       setChildName(p.childName);
     });
     // …/game/#snake, #race, #voyage… open that game straight away (after one tap, which unlocks sound).
-    const direct = gameByHash(location.hash);
+    // #shop is not a game on the carousel, but opens the same way.
+    const direct = location.hash === '#shop' ? { title: 'Лавка Пломбира', scene: 'Shop', data: undefined } : gameByHash(location.hash);
     if (!direct) {
       this.scene.start('Menu');
       return;

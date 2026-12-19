@@ -17,6 +17,7 @@ import { openParentGate } from '../parent/gate';
 import { lastWarmup, needsWarmup, readWeek, WEEK_COINS, WEEK_GOAL, weekGame, weekOf, weekRuns, writeWeek } from '../core/daily';
 import { chooseOneMore, currentRest, REST_COINS, sinceLastPlay, BREAK_MS, takeRest } from '../core/playTime';
 import { addCoins } from '../core/treasure';
+import { balanceOf, goalOf, loadPrizes, loadShop } from '../core/shop';
 import { readWordLog } from '../core/wordLog';
 import { WARMUP_POOL } from './DailyScene';
 import { button, FONT, H, W } from './ui';
@@ -262,7 +263,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     const tipGame = this.games[tipIndex];
-    const line = weekLine ?? (tipGame ? join(phrase('rumb.menu.tip'), gameLine(tipGame)) : phrase('rumb.menu.hello'));
+    const line = weekLine ?? (this.goalReady(map) ? phrase('rumb.menu.goal.ready') : undefined) ?? (tipGame ? join(phrase('rumb.menu.tip'), gameLine(tipGame)) : phrase('rumb.menu.hello'));
     this.say(first ? join(phrase('rumb.menu.hello'), line) : line);
   }
 
@@ -475,8 +476,14 @@ export class MenuScene extends Phaser.Scene {
 
   // ---------- total stars ----------
 
+  /**
+   * Stars the child can spend (earned minus spent in the shop). Tapping the
+   * counter or the shop button opens «Лавка Пломбира»; under it the piggy bank
+   * shows how much is still missing for the goal.
+   */
   private drawTotal(map: ProgressMap) {
-    const total = totalStars(map);
+    const shop = loadShop();
+    const total = balanceOf(totalStars(map), shop);
     const seen = (this.registry.get('menu-stars') as number | undefined) ?? total;
     this.registry.set('menu-stars', total);
     const x = W - 128;
@@ -491,6 +498,37 @@ export class MenuScene extends Phaser.Scene {
       .text(x + 22, y - 2, String(seen), { fontFamily: FONT, fontSize: '40px', color: '#14365a', fontStyle: 'bold' })
       .setOrigin(0.5);
     if (total > seen) this.starsFlyIn(seen, total);
+    const hit = this.add.rectangle(x, y - 2, 200, 64, 0, 0).setInteractive({ useHandCursor: true });
+    hit.on('pointerup', () => this.openShop('stars'));
+
+    const goal = goalOf(shop, total, loadPrizes());
+    const sy = y + 70;
+    const btn = this.add.container(x, sy);
+    const bg = this.add.graphics();
+    const ready = goal && !goal.missing;
+    bg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
+    bg.fillStyle(ready ? 0x2dc653 : 0xffd166).fillRoundedRect(-100, -26, 200, 52, 26);
+    bg.lineStyle(4, 0x14365a).strokeRoundedRect(-100, -26, 200, 52, 26);
+    const label = goal ? (goal.missing ? `🐷 Лавка · ещё ${goal.missing}` : '🐷 Лавка · хватает!') : '🛒 Лавка';
+    btn.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: goal ? '21px' : '26px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
+    btn.setSize(200, 52).setInteractive({ useHandCursor: true });
+    btn.on('pointerup', () => this.openShop('button'));
+    if (ready) this.tweens.add({ targets: btn, scale: 1.08, yoyo: true, repeat: -1, duration: 520 });
+  }
+
+  /** Whether the piggy-bank goal can be bought now (Rumb says so on the menu). */
+  private goalReady(map: ProgressMap) {
+    const shop = loadShop();
+    const goal = goalOf(shop, balanceOf(totalStars(map), shop), loadPrizes());
+    return !!goal && goal.missing === 0;
+  }
+
+  private openShop(via: string) {
+    if (this.leaving || this.resting) return;
+    this.leaving = true;
+    track('menu', 'menu.shop', { via });
+    voice.stop();
+    this.scene.start('Shop');
   }
 
   /** New stars since the last visit fly from the middle of the screen into the counter. */
