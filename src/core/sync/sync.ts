@@ -26,6 +26,8 @@ export interface SyncConfig {
   /** Overrides the build's VITE_SYNC_URL (parent panel → Данные). */
   url?: string;
   last?: { at: number; ok: boolean; msg: string; devices?: number };
+  /** When this device's file last reached the server: events after it are not sent yet. */
+  pushed?: number;
 }
 
 export interface SyncResult {
@@ -225,7 +227,7 @@ async function round({ pushOnly = false }: { pushOnly?: boolean }): Promise<Sync
     });
     if (!put.ok) throw new Error(`сервер ответил ${put.status}`);
     const prev = readConfig().last?.devices;
-    writeConfig({ ...readConfig(), last: { at: Date.now(), ok: true, msg: result.msg, devices: pushOnly ? prev : devices } });
+    writeConfig({ ...readConfig(), pushed: Date.now(), last: { at: Date.now(), ok: true, msg: result.msg, devices: pushOnly ? prev : devices } });
   } catch (e) {
     const msg = navigator.onLine === false ? 'Нет интернета, сохраню позже' : `Не получилось: ${(e as Error).message}`;
     result = { ok: false, msg };
