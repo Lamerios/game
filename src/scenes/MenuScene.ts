@@ -89,7 +89,7 @@ interface Tile {
  * Main menu, the first screen. Built for a child who does not read yet:
  *  - one row of big picture tiles, one choice in the middle at a time;
  *  - every tile says its name aloud when it comes to the middle;
- *  - the middle tile starts with one more tap (or its green ?), a side tile
+ *  - the middle tile starts with one more tap (or its green ▶), a side tile
  *    first slides to the middle, so a stray tap never throws the child into a game;
  *  - Rumb suggests a game (new ones first, then the one played longest ago) and the
  *    row opens on it;
@@ -141,10 +141,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
-    // Back on the menu: "�����" in the next game goes here again, not to the cabin.
+    // Back on the menu: "Домой" in the next game goes here again, not to the cabin.
     this.registry.remove(RETURN_TO);
     const state = this.registry.get('state') as GameState;
-    // Back home from a game ("�����"): whatever was running ends as left in the middle.
+    // Back home from a game ("Домой"): whatever was running ends as left in the middle.
     analytics.abandonAll('home');
     this.tiles = [];
     this.dots = [];
@@ -158,7 +158,7 @@ export class MenuScene extends Phaser.Scene {
     this.drawBackdrop();
 
     const title = this.add
-      .text(W / 2, 58, `����⠭ ${state.profile.childName}`, {
+      .text(W / 2, 58, `Капитан ${state.profile.childName}`, {
         fontFamily: FONT, fontSize: '50px', color: '#ffffff', fontStyle: 'bold', stroke: '#14365a', strokeThickness: 11,
         shadow: { offsetX: 0, offsetY: 5, color: '#0b2233', blur: 0, fill: true, stroke: true },
       })
@@ -167,7 +167,7 @@ export class MenuScene extends Phaser.Scene {
     const parent = this.add.container(W - 112, H - 34);
     const pbg = this.add.graphics();
     pbg.fillStyle(0x0b2233, 0.6).fillRoundedRect(-100, -22, 200, 44, 22);
-    parent.add([pbg, this.add.text(0, 0, '��� த�⥫��', { fontFamily: FONT, fontSize: '21px', color: '#ffffff' }).setOrigin(0.5)]);
+    parent.add([pbg, this.add.text(0, 0, 'Для родителей', { fontFamily: FONT, fontSize: '21px', color: '#ffffff' }).setOrigin(0.5)]);
     parent.setSize(200, 44).setInteractive({ useHandCursor: true }).on('pointerup', () => openParentGate(this, state));
 
     title.setScale(Math.min(1, 620 / title.width));
@@ -280,7 +280,7 @@ export class MenuScene extends Phaser.Scene {
 
   // ---------- task of the week ----------
 
-  /** A cup ribbon on the week's game: <������ 1/3>. */
+  /** A cup ribbon on the week's game: «Неделя 1/3». */
   private drawWeekBadge() {
     const t = this.tiles.find((x) => x.game.id === this.weekId);
     if (!t) return;
@@ -288,14 +288,14 @@ export class MenuScene extends Phaser.Scene {
     const c = this.add.container(0, TILE_H / 2 - 44);
     const g = this.add.graphics();
     g.fillStyle(done ? 0x2dc653 : 0xffb703).fillRoundedRect(-120, -22, 240, 44, 22).lineStyle(4, 0x14365a).strokeRoundedRect(-120, -22, 240, 44, 22);
-    const label = done ? '?? �㡮� ������!' : `?? ������: ${Math.min(this.weekHave, WEEK_GOAL)} �� ${WEEK_GOAL}`;
+    const label = done ? '🏆 Кубок недели!' : `🏆 Неделя: ${Math.min(this.weekHave, WEEK_GOAL)} из ${WEEK_GOAL}`;
     c.add([g, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '23px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
     t.box.add(c);
   }
 
   private cupFx() {
     if (!this.scene.isActive()) return;
-    const cup = this.add.text(W / 2, H / 2, '??', { fontSize: '200px' }).setOrigin(0.5).setDepth(900).setScale(0);
+    const cup = this.add.text(W / 2, H / 2, '🏆', { fontSize: '200px' }).setOrigin(0.5).setDepth(900).setScale(0);
     this.tweens.add({ targets: cup, scale: 1, duration: 500, ease: 'Back.easeOut', hold: 1400, yoyo: true, onComplete: () => cup.destroy() });
   }
 
@@ -318,7 +318,7 @@ export class MenuScene extends Phaser.Scene {
     add(this.add.image(W / 2, 230, this.navigatorKey()).setDisplaySize(200, 200));
     const chest = add(this.add.image(W / 2, 420, 'crate').setDisplaySize(170, 170));
     this.tweens.add({ targets: chest, angle: { from: -4, to: 4 }, yoyo: true, repeat: -1, duration: 500 });
-    add(this.add.text(W / 2, 100, '��� �⤮����, ����⠭!', { fontFamily: FONT, fontSize: '46px', color: '#ffd166', fontStyle: 'bold', stroke: '#14365a', strokeThickness: 9 }).setOrigin(0.5));
+    add(this.add.text(W / 2, 100, 'Пора отдохнуть, капитан!', { fontFamily: FONT, fontSize: '46px', color: '#ffd166', fontStyle: 'bold', stroke: '#14365a', strokeThickness: 9 }).setOrigin(0.5));
     const close = () => layer.forEach((o) => o.destroy());
     const rest = () => {
       close();
@@ -327,7 +327,7 @@ export class MenuScene extends Phaser.Scene {
       track('menu', 'rest.take', { kind, coins: REST_COINS });
       this.sleepScreen();
     };
-    add(button(this, W / 2 + (kind === 'offer' ? -200 : 0), 590, '�㭤� � ����', rest, { w: 380, h: 96, color: 0xe09f3e }));
+    add(button(this, W / 2 + (kind === 'offer' ? -200 : 0), 590, 'Сундук и отдых', rest, { w: 380, h: 96, color: 0xe09f3e }));
     // Keyboard, gamepad and TV remote: Enter takes the chest.
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Enter' && e.code !== 'Space') return;
@@ -336,7 +336,7 @@ export class MenuScene extends Phaser.Scene {
     };
     this.input.keyboard?.on('keydown', onKey);
     if (kind === 'offer') {
-      add(button(this, W / 2 + 230, 590, '��� ���� ����', () => {
+      add(button(this, W / 2 + 230, 590, 'Ещё одну игру', () => {
         close();
         chooseOneMore();
         track('menu', 'rest.more');
@@ -347,7 +347,7 @@ export class MenuScene extends Phaser.Scene {
     this.say(phrase(kind === 'offer' ? 'rumb.rest.offer' : 'rumb.rest.final'));
   }
 
-  /** <�� �����>: Rumb sleeps; after a real break the menu opens again by itself. */
+  /** «До встречи»: Rumb sleeps; after a real break the menu opens again by itself. */
   private sleepScreen() {
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(800);
@@ -357,7 +357,7 @@ export class MenuScene extends Phaser.Scene {
     const r = add(this.add.image(W / 2, 300, this.navigatorKey()).setDisplaySize(220, 220).setAngle(-12));
     this.tweens.add({ targets: r, y: 310, yoyo: true, repeat: -1, duration: 1600, ease: 'Sine.easeInOut' });
     add(this.add.text(W / 2 + 140, 190, 'z z z', { fontFamily: FONT, fontSize: '48px', color: '#ffffff' }).setAlpha(0.8));
-    add(this.add.text(W / 2, 520, '���堥�. ��ࠡ�� ⮦� �㦥� ����!', { fontFamily: FONT, fontSize: '38px', color: '#ffffff' }).setOrigin(0.5));
+    add(this.add.text(W / 2, 520, 'Отдыхаем. Кораблю тоже нужен отдых!', { fontFamily: FONT, fontSize: '38px', color: '#ffffff' }).setOrigin(0.5));
     const left = add(this.add.text(W / 2, 590, '', { fontFamily: FONT, fontSize: '28px', color: '#9ad1ff' }).setOrigin(0.5));
     this.say(phrase('rumb.rest.bye'));
     const tick = () => {
@@ -367,7 +367,7 @@ export class MenuScene extends Phaser.Scene {
         this.time.delayedCall(2500, () => this.scene.restart());
         return;
       }
-      left.setText(`����� � ��� �१ ${Math.ceil(wait / 60000)} ���`);
+      left.setText(`Снова в море через ${Math.ceil(wait / 60000)} мин`);
       this.time.delayedCall(20000, tick);
     };
     tick();
@@ -517,7 +517,7 @@ export class MenuScene extends Phaser.Scene {
 
   /**
    * Stars the child can spend (earned minus spent in the shop). Tapping the
-   * counter or the shop button opens <����� �������>; under it the piggy bank
+   * counter or the shop button opens «Лавка Пломбира»; under it the piggy bank
    * shows how much is still missing for the goal.
    */
   private drawTotal(map: ProgressMap) {
@@ -551,7 +551,7 @@ export class MenuScene extends Phaser.Scene {
     bg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
     bg.fillStyle(ready ? 0x2dc653 : 0xffd166).fillRoundedRect(-100, -26, 200, 52, 26);
     bg.lineStyle(4, 0x14365a).strokeRoundedRect(-100, -26, 200, 52, 26);
-    const label = goal ? (goal.missing ? `?? ����� � ��� ${goal.missing}` : '?? ����� � 墠⠥�!') : '?? �����';
+    const label = goal ? (goal.missing ? `🐷 Лавка · ещё ${goal.missing}` : '🐷 Лавка · хватает!') : '🛒 Лавка';
     btn.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: goal ? '21px' : '26px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
     btn.setSize(200, 52).setInteractive({ useHandCursor: true });
     btn.on('pointerup', () => this.openShop('button'));
@@ -564,7 +564,7 @@ export class MenuScene extends Phaser.Scene {
     cg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
     cg.fillStyle(0x1b4965).fillRoundedRect(-100, -26, 200, 52, 26);
     cg.lineStyle(4, 0xffd166).strokeRoundedRect(-100, -26, 200, 52, 26);
-    cab.add([cg, this.add.text(0, 0, '?? ��� ����', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
+    cab.add([cg, this.add.text(0, 0, '🛏 Моя каюта', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
     cab.setSize(200, 52).setInteractive({ useHandCursor: true });
     cab.on('pointerup', () => this.openCabin());
   }
@@ -666,7 +666,7 @@ export class MenuScene extends Phaser.Scene {
       const r = this.add.container(hw - 44, -hh + 26).setAngle(16);
       const rb = this.add.graphics();
       rb.fillStyle(0xe63946).fillRoundedRect(-56, -19, 112, 38, 12).lineStyle(4, 0xffffff).strokeRoundedRect(-56, -19, 112, 38, 12);
-      r.add([rb, this.add.text(0, 0, '�����!', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
+      r.add([rb, this.add.text(0, 0, 'Новое!', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
       this.tweens.add({ targets: r, scale: 1.1, yoyo: true, repeat: -1, duration: 600 });
       box.add(r);
     }
@@ -678,7 +678,7 @@ export class MenuScene extends Phaser.Scene {
     ring.setVisible(false);
     box.addAt(ring, 0);
 
-    // Big green ? on the bottom edge of the middle tile.
+    // Big green ▶ on the bottom edge of the middle tile.
     const play = this.add.container(0, hh + 6);
     const pg = this.add.graphics();
     pg.fillStyle(0x0b2233, 0.3).fillCircle(0, 6, 44);
@@ -875,7 +875,7 @@ export class MenuScene extends Phaser.Scene {
     g.fillStyle(0xffd166).fillRoundedRect(-188, -50, 376, 50, 25);
     g.lineStyle(4, 0xffed96).strokeRoundedRect(-198, -54, 396, 108, 54);
     g.fillStyle(0x663200).fillTriangle(-146, -18, -146, 18, -119, 0);
-    const t = this.add.text(15, 0, '�����!', { fontFamily: FONT, fontSize: '56px', color: '#5a3200', fontStyle: 'bold' }).setOrigin(0.5);
+    const t = this.add.text(15, 0, 'Играть!', { fontFamily: FONT, fontSize: '56px', color: '#5a3200', fontStyle: 'bold' }).setOrigin(0.5);
     const c = this.add.container(x, y, [g, t]).setSize(400, 112).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: c, scale: 1.06, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
     c.on('pointerup', onClick);
