@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -50,7 +51,7 @@ export class MachineScene extends Phaser.Scene {
     this.right = 0;
     this.total = 0;
     const g = this.add.graphics();
-    g.fillGradientStyle(0xf4e1b5, 0xf4e1b5, 0xe9c46a, 0xe9c46a).fillRect(0, 0, W, H);
+    if (!richBackdrop(this, 'art-workshop', W, H)) g.fillGradientStyle(0xf4e1b5, 0xf4e1b5, 0xe9c46a, 0xe9c46a).fillRect(0, 0, W, H);
     this.add.image(1110, 560, 'char-raccoon').setDisplaySize(200, 200);
     this.add.text(40, 40, `Машина Болтика · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', stroke: '#3d2b1f', strokeThickness: 6 }).setOrigin(0, 0.5);
     button(this, 1190, 40, 'Домой', () => this.leave(), { w: 160, h: 64, color: 0x6c757d });

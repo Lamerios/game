@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { startRun, type Run } from '../../core/analytics';
@@ -66,13 +67,14 @@ export class GalleyScene extends Phaser.Scene {
   }
 
   private drawGalley() {
-    this.add.rectangle(W / 2, H / 2, W, H, 0xf4d58d);
+    const modern = richBackdrop(this, 'art-workshop', W, H);
+    if (!modern) this.add.rectangle(W / 2, H / 2, W, H, 0xf4d58d);
     const g = this.add.graphics();
     // Wooden wall, shelves, a porthole.
-    for (let y = 0; y < 420; y += 60) g.fillStyle(y % 120 ? 0xb5651d : 0xa5683a).fillRect(0, y, W, 60);
+    if (!modern) for (let y = 0; y < 420; y += 60) g.fillStyle(y % 120 ? 0xb5651d : 0xa5683a).fillRect(0, y, W, 60);
     g.lineStyle(3, 0x7a4a24);
-    for (let y = 60; y < 420; y += 60) g.lineBetween(0, y, W, y);
-    g.fillStyle(0x8ecae6).fillCircle(1100, 170, 70).lineStyle(14, 0xffc94a).strokeCircle(1100, 170, 70);
+    if (!modern) for (let y = 60; y < 420; y += 60) g.lineBetween(0, y, W, y);
+    if (!modern) g.fillStyle(0x8ecae6).fillCircle(1100, 170, 70).lineStyle(14, 0xffc94a).strokeCircle(1100, 170, 70);
     g.fillStyle(0x7a4a24).fillRect(0, 420, W, 300);
     g.fillStyle(0x5c3317).fillRect(0, 420, W, 16);
     this.add.image(110, 330, 'char-kettle').setDisplaySize(170, 170);

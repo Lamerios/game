@@ -25,8 +25,14 @@ export function button(
 ) {
   const w = opts.w ?? 360;
   const h = Math.max(64, opts.h ?? 96);
-  const bg = scene.add.rectangle(0, 0, w, h, opts.color ?? COLORS.wood).setStrokeStyle(6, 0x5c3317);
-  const text = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: '40px', color: '#ffffff' }).setOrigin(0.5);
+  const bg = scene.add.graphics();
+  const r = Math.min(24, h / 4, w / 4);
+  bg.fillStyle(0x102a3b, 0.35).fillRoundedRect(-w / 2, -h / 2 + 5, w, h, r);
+  bg.fillStyle(opts.color ?? COLORS.wood).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+  bg.fillStyle(0xffffff, 0.13).fillRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h / 3, r / 2);
+  bg.lineStyle(4, 0x18364c).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
+  bg.lineStyle(2, 0xffe2a1, 0.8).strokeRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, Math.max(2, r - 4));
+  const text = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: 'bold', stroke: '#18364c', strokeThickness: 3 }).setOrigin(0.5);
   const c = scene.add.container(x, y, [bg, text]).setSize(w, h).setInteractive({ useHandCursor: true });
   // Back on a gamepad or TV remote presses this one.
   if (/^(Домой|Назад|Выход)$/.test(label.trim())) c.setData('padBack', true);
@@ -57,5 +63,5 @@ export const YACHT = ['....W....', '....WW...', '....WWW..', '....M....', 'BBBBB
 export const YACHT_PALETTE = { W: COLORS.white, M: COLORS.wood, B: 0xb5651d };
 
 export function title(scene: Phaser.Scene, text: string, y = 80) {
-  return scene.add.text(W / 2, y, text, { fontFamily: FONT, fontSize: '56px', color: '#ffffff' }).setOrigin(0.5);
+  return scene.add.text(W / 2, y, text, { fontFamily: FONT, fontSize: '56px', color: '#ffffff', fontStyle: 'bold', stroke: '#18364c', strokeThickness: 6 }).setOrigin(0.5);
 }

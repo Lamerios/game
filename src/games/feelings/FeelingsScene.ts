@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { EMOTIONS, FACE_CHARS, faceSvg, type Emotion, type Face, type FaceChar } from '../../art/emotions';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -97,7 +98,7 @@ export class FeelingsScene extends Phaser.Scene {
     const g = this.add.graphics();
     // Captain's cabin: vertical planks with nails, a beam, a porthole with the sea.
     const tones = [0x9c6b45, 0x93623d, 0xa47350, 0x8d5c38];
-    for (let i = 0, x = 0; x < W; i++, x += 96) {
+    if (!richBackdrop(this, 'art-workshop', W, H, 0.8)) for (let i = 0, x = 0; x < W; i++, x += 96) {
       g.fillStyle(tones[i % tones.length]!).fillRect(x, 0, 96, H);
       g.fillStyle(0xffffff, 0.06).fillRect(x + 6, 0, 10, H);
       g.fillStyle(0x3d2412, 0.5).fillRect(x + 94, 0, 3, H);

@@ -178,7 +178,7 @@ export class TorpedoScene extends Phaser.Scene {
   }
 
   private drawSea() {
-    this.add.image(W / 2, H / 2, 'tp-bg').setDepth(0);
+    this.add.image(W / 2, H / 2, this.textures.exists('art-ocean') ? 'art-ocean' : 'tp-bg').setDisplaySize(W, H).setDepth(0);
     // Drifting clouds and sun glints on the water.
     for (let i = 0; i < 3; i++) {
       const c = this.add.image(-200 + i * 520, 60 + i * 45, 'tp-cloud').setDepth(1).setScale(0.7 + i * 0.25).setAlpha(0.85);

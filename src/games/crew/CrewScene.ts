@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { startRun, track, type Run } from '../../core/analytics';
@@ -82,10 +83,10 @@ export class CrewScene extends Phaser.Scene {
     this.layer = [];
     this.right = 0;
     this.total = 0;
-    this.add.rectangle(W / 2, H / 2, W, H, 0xfff1d0);
+    if (!richBackdrop(this, 'bg-beach', W, H)) this.add.rectangle(W / 2, H / 2, W, H, 0xfff1d0);
     const g = this.add.graphics();
     for (let x = 0; x < W; x += 80) g.fillStyle(x % 160 ? 0xf4d58d : 0xf2cc8f).fillRect(x, 560, 80, 160);
-    this.add.text(40, 40, `Истории команды · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#3d2b1f' }).setOrigin(0, 0.5);
+    this.add.text(40, 40, `Истории команды · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#ffffff', stroke: '#3d2b1f', strokeThickness: 6 }).setOrigin(0, 0.5);
     button(this, 1190, 40, 'Домой', () => this.leave(), { w: 160, h: 64, color: 0x6c757d });
     this.run = startRun('crew', { level: this.level });
     this.events.once('shutdown', () => {

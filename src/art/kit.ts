@@ -22,8 +22,8 @@ export function tone(color: string, amt: number): string {
 }
 
 /** Radial "ball" gradient: light top-left, base in the middle, darker rim. */
-export const vol = (id: string, base: string, light = 0.35, dark = 0.28) =>
-  `<radialGradient id="${id}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${tone(base, light)}"/><stop offset=".55" stop-color="${base}"/><stop offset="1" stop-color="${tone(base, -dark)}"/></radialGradient>`;
+export const vol = (id: string, base: string, light = 0.43, dark = 0.34) =>
+  `<radialGradient id="${id}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${tone(base, light)}"/><stop offset=".48" stop-color="${base}"/><stop offset="1" stop-color="${tone(base, -dark)}"/></radialGradient>`;
 
 /** Vertical gradient from `a` (top) to `b` (bottom), with optional middle stop. */
 export const lin = (id: string, a: string, b: string, mid?: string) =>
@@ -31,7 +31,7 @@ export const lin = (id: string, a: string, b: string, mid?: string) =>
 
 /** Horizontal gradient: used for barrels, masts, cylinders. */
 export const cyl = (id: string, base: string) =>
-  `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${tone(base, -0.25)}"/><stop offset=".3" stop-color="${tone(base, 0.25)}"/><stop offset=".55" stop-color="${base}"/><stop offset="1" stop-color="${tone(base, -0.35)}"/></linearGradient>`;
+  `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${tone(base, -0.34)}"/><stop offset=".3" stop-color="${tone(base, 0.35)}"/><stop offset=".55" stop-color="${base}"/><stop offset="1" stop-color="${tone(base, -0.42)}"/></linearGradient>`;
 
 /** Deterministic pseudo-random numbers, so a scatter of stars or shells never moves. */
 export function seeded(seed: number) {
