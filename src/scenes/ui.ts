@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 
 export const W = 1280;
 export const H = 720;
@@ -25,13 +25,8 @@ export function button(
 ) {
   const w = opts.w ?? 360;
   const h = Math.max(64, opts.h ?? 96);
-  const bg = scene.add.graphics();
-  const r = Math.min(24, h / 4, w / 4);
-  bg.fillStyle(0x102a3b, 0.35).fillRoundedRect(-w / 2, -h / 2 + 5, w, h, r);
-  bg.fillStyle(opts.color ?? COLORS.wood).fillRoundedRect(-w / 2, -h / 2, w, h, r);
-  bg.fillStyle(0xffffff, 0.13).fillRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h / 3, r / 2);
-  bg.lineStyle(4, 0x18364c).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
-  bg.lineStyle(2, 0xffe2a1, 0.8).strokeRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, Math.max(2, r - 4));
+  // The first child is part of the shared button contract: games recolor its fill/stroke.
+  const bg = scene.add.rectangle(0, 0, w, h, opts.color ?? COLORS.wood).setStrokeStyle(6, 0x18364c);
   const text = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: 'bold', stroke: '#18364c', strokeThickness: 3 }).setOrigin(0.5);
   const c = scene.add.container(x, y, [bg, text]).setSize(w, h).setInteractive({ useHandCursor: true });
   // Back on a gamepad or TV remote presses this one.
@@ -43,6 +38,25 @@ export function button(
     onClick();
   });
   return c;
+}
+
+/** Show visible progress while a scene's first-visit assets are still loading. */
+export function loadingHint(scene: Phaser.Scene, title: string) {
+  const msg = scene.add.text(W / 2, H / 2, title + '…', {
+    fontFamily: FONT, fontSize: '38px', color: '#ffffff', align: 'center',
+  }).setOrigin(0.5).setDepth(10000);
+  const update = (value: number) => msg.setText(title + '…  ' + Math.round(value * 100) + '%');
+  const cleanup = () => {
+    scene.load.off('progress', update);
+    scene.load.off('complete', cleanup);
+    scene.events.off('create', cleanup);
+    scene.events.off('shutdown', cleanup);
+    msg.destroy();
+  };
+  scene.load.on('progress', update);
+  scene.load.once('complete', cleanup);
+  scene.events.once('create', cleanup);
+  scene.events.once('shutdown', cleanup);
 }
 
 /** Blocky placeholder art: a stack of square "blocks". Replaced by real tiles later. */

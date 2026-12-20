@@ -11,7 +11,7 @@ import {
 } from '../../core/shop';
 import { loadMenuProgress } from '../../scenes/MenuScene';
 import { repairShop } from './repair';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { beep, bell } from '../common/beep';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
@@ -87,6 +87,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Открываем лавку');
     for (const c of FACE_CHARS) {
       for (const f of ['calm', 'happy'] as const) {
         const key = faceKey(c, f);
