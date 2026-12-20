@@ -7,6 +7,9 @@ import { allPuzzleTexts } from '../src/games/puzzle/generator';
 // Each one is wrong in every place the game uses it, so it must never come back.
 const WRONG = [
     'наж+ми',
+    'к+аюта',
+    'к+аюту',
+    'к+аюте',
     'ошиб+ся',
     'штурм+анская',
     'акку+ратная',
