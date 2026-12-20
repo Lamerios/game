@@ -6,6 +6,9 @@ import type { Rng } from '../common/rng';
 import { goalLine, goalProgress, goalText, PLANES, planeLine } from '../flight/logic';
 import { runSwap } from './swap';
 import { CARS, carLine, MAX_NITRO, nextCar, nitroPrice, type Car, type Progress } from './logic';
+import { pending, SLOTS } from './kit';
+import { vehicleKey } from './kitArt';
+import { runWorkshop } from './workshop';
 
 /** What the garage and the pit stop borrow from the race scene. */
 export interface Host {
@@ -79,8 +82,9 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
         const own = p.cars.includes(c.id);
         const ring = g(sc.add.rectangle(x, y, 196, 138, 0xffffff, c.id === p.car ? 0.9 : 0.1).setStrokeStyle(4, c.id === p.car ? 0xffd166 : 0x495057));
         rings[i] = ring;
-        const img = g(sc.add.image(x, y - 4, `race-car-${c.id}`).setScale(0.38));
+        const img = g(sc.add.image(x, y - 4, own ? vehicleKey(false, c.id, p) : `race-car-${c.id}`).setScale(0.38));
         if (!own) img.setTintFill(0x14213d).setAlpha(0.8);
+        else kitPips(x + 86, y - 46, c.id, true, g);
         g(sc.add.text(x, y + 52, own ? c.name : c === next ? 'следующая' : '?', { fontFamily: FONT, fontSize: '20px', color: c.id === p.car ? '#14213d' : '#ffffff' }).setOrigin(0.5));
         ring.setInteractive({ useHandCursor: true }).on('pointerup', () => {
           if (!own) {
@@ -88,6 +92,7 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
             return;
           }
           host.setProgress({ ...host.progress(), car: c.id });
+          if (pending(host.progress(), c.id) > 0) return openWorkshop(c.id);
           list.forEach((cc, j) => rings[j]!.setFillStyle(0xffffff, cc.id === c.id ? 0.9 : 0.1).setStrokeStyle(4, cc.id === c.id ? 0xffd166 : 0x495057));
           host.beep([660, 880], 0.08);
           sc.tweens.add({ targets: img, y: img.y - 14, yoyo: true, duration: 180 });
@@ -96,6 +101,12 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
       });
     };
     const drawPlanes = () => {
+      grid.forEach((o) => o.destroy());
+      grid = [];
+      const k = <T extends Phaser.GameObjects.GameObject>(o: T) => {
+        grid.push(host.keep(o));
+        return o;
+      };
       const p = host.progress();
       const rings: Phaser.GameObjects.Rectangle[] = [];
       PLANES.forEach((c, i) => {
@@ -105,8 +116,9 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
         const chosen = c.id === p.plane;
         const ring = k(sc.add.rectangle(x, y, 240, 150, 0xffffff, chosen ? 0.9 : own ? 0.16 : 0.06).setStrokeStyle(4, chosen ? 0xffd166 : own ? 0xadb5bd : 0x495057));
         rings[i] = ring;
-        const img = k(sc.add.image(x, y - 20, `race-plane-${c.id}`).setScale(0.3));
+        const img = k(sc.add.image(x, y - 20, own ? vehicleKey(true, c.id, p) : `race-plane-${c.id}`).setScale(0.3));
         if (own) {
+          kitPips(x - 44, y + 26, c.id, false, k);
           k(sc.add.text(x, y + 52, c.name, { fontFamily: FONT, fontSize: '22px', color: chosen ? '#14213d' : '#ffffff', fontStyle: 'bold' }).setOrigin(0.5));
         } else {
           img.setTintFill(0x0b132b).setAlpha(0.75);
@@ -123,6 +135,7 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
             return;
           }
           host.setProgress({ ...host.progress(), plane: c.id });
+          if (pending(host.progress(), c.id) > 0) return openWorkshop(c.id);
           PLANES.forEach((cc, j) => {
             const o = host.progress().planes.includes(cc.id);
             rings[j]!.setFillStyle(0xffffff, cc.id === c.id ? 0.9 : o ? 0.16 : 0.06).setStrokeStyle(4, cc.id === c.id ? 0xffd166 : o ? 0xadb5bd : 0x495057);
@@ -133,8 +146,39 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
         });
       });
     };
-    if (air) drawPlanes();
-    else drawCars();
+    /** Five dots for the five parts (green = on); a pulsing box when a part waits to be put on. */
+    function kitPips(x: number, y: number, id: string, column: boolean, add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
+      const p = host.progress();
+      const on = (p.kit[id] ?? []).length;
+      for (let i = 0; i < SLOTS; i++) {
+        const px = column ? x : x + i * 22;
+        const py = column ? y + i * 20 : y;
+        add(sc.add.circle(px, py, 7, i < on ? 0x52d273 : 0xffffff, i < on ? 1 : 0.25).setStrokeStyle(2, 0x14213d));
+      }
+      if (pending(p, id) > 0) {
+        const bx = column ? x - 150 : x + 120;
+        const by = column ? y : y - 70;
+        const box = add(sc.add.container(bx, by));
+        box.add(sc.add.rectangle(0, 0, 34, 28, 0xe63946).setStrokeStyle(3, 0x14213d));
+        box.add(sc.add.rectangle(0, 0, 8, 28, 0xffd166));
+        box.add(sc.add.rectangle(0, -4, 34, 6, 0xffd166));
+        sc.tweens.add({ targets: box, scale: 1.25, yoyo: true, repeat: -1, duration: 420 });
+      }
+    }
+    const redraw = () => (air ? drawPlanes() : drawCars());
+    let inShop = false;
+    const openWorkshop = (id: string) => {
+      if (inShop) return;
+      inShop = true;
+      host.beep([660, 880], 0.08);
+      void runWorkshop(host, run, air, id).then(() => {
+        inShop = false;
+        if (!host.alive(run)) return;
+        host.setRaccoon(rac, sub);
+        redraw();
+      });
+    };
+    redraw();
 
     // ---- nitro shop ----
     let shop: Phaser.GameObjects.GameObject[] = [];
@@ -209,7 +253,12 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
       }, { w: 230, h: 64, color: 0xe76f51 }),
     );
     const p = host.progress();
-    void host.talk(host.ru(air ? 'raccoon.sky.hangar' : 'raccoon.race.garage'), ...(p.coins >= 3 && p.nitro < MAX_NITRO ? [host.ru('raccoon.race.nitro')] : []));
-    void run;
+    const waiting = (air ? p.planes : p.cars).some((id) => pending(p, id) > 0);
+    // with every car (plane) in, the garage is about the parts
+    const full = air ? PLANES.every((pl) => p.planes.includes(pl.id)) : CARS.every((c) => p.cars.includes(c.id));
+    void host.talk(
+      host.ru(full ? 'raccoon.race.kit.need' : air ? 'raccoon.sky.hangar' : 'raccoon.race.garage'),
+      ...(waiting ? [host.ru('raccoon.race.kit.box')] : p.coins >= 3 && p.nitro < MAX_NITRO ? [host.ru('raccoon.race.nitro')] : []),
+    );
   });
 }

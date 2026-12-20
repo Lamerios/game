@@ -101,6 +101,8 @@ export function recordWord(id: string, ok: boolean, game: string, now = Date.now
 const RU_LABEL: Record<string, string> = {
   'dir.north': 'север', 'dir.south': 'юг', 'dir.east': 'восток', 'dir.west': 'запад',
   'piece.k': 'король', 'piece.q': 'ферзь', 'piece.r': 'ладья', 'piece.b': 'слон', 'piece.n': 'конь', 'piece.p': 'пешка',
+  'kit.wheels': 'колёса', 'kit.lights': 'фары', 'kit.flag': 'флажок', 'kit.stars': 'звёзды', 'kit.smoke': 'дым', 'kit.stripes': 'полоски',
+  'kit.mirrors': 'зеркала', 'kit.tail': 'хвост', 'kit.spoiler': 'антикрыло', 'kit.bumper': 'бампер', 'kit.propeller': 'пропеллер', 'kit.engines': 'моторы',
   'emo.happy': 'радостный', 'emo.sad': 'грустный', 'emo.angry': 'сердитый', 'emo.scared': 'испуганный', 'emo.surprised': 'удивлённый',
 };
 export function ruLabel(id: string): string {
