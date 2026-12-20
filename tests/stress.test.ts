@@ -6,6 +6,18 @@ import { allPuzzleTexts } from '../src/games/puzzle/generator';
 // Stresses that once slipped into the voice-over (checked against a stress dictionary, 2026-11-21).
 // Each one is wrong in every place the game uses it, so it must never come back.
 const WRONG = [
+    'д+авай', // mechanic puzzles 2026-12-20
+    'д+линнее', // mechanic puzzles 2026-12-20
+    'кр+утить', // mechanic puzzles 2026-12-20
+    'мал+енький', // mechanic puzzles 2026-12-20
+    'наклон+ятся', // mechanic puzzles 2026-12-20
+    'останов+ится', // mechanic puzzles 2026-12-20
+    'подум+ай', // mechanic puzzles 2026-12-20
+    'р+ычаг', // mechanic puzzles 2026-12-20
+    'спот+ыкаются', // mechanic puzzles 2026-12-20
+    'т+угую', // mechanic puzzles 2026-12-20
+    'торм+озит', // mechanic puzzles 2026-12-20
+    'б+ыстрее', // mechanic puzzles 2026-12-20
     'наж+ми',
     'посч+итай',
     'нак+опить',
