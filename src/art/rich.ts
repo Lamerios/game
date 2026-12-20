@@ -13,6 +13,16 @@ export const RICH_REPLACEMENTS: Record<string, string> = {
   'char-walrus': 'walrus.webp',
   'char-general': 'general.webp',
   'char-magpie': 'magpie.webp',
+  'blot-ship': 'blot-ship.webp',
+  'coin': 'coin.webp',
+  'crate': 'crate.webp',
+  'gull': 'gull.webp',
+  'strelka-0': 'strelka-0.webp',
+  'strelka-1': 'strelka-1.webp',
+  'strelka-2': 'strelka-2.webp',
+  'strelka-3': 'strelka-3.webp',
+  'strelka-4': 'strelka-4.webp',
+  'yacht-side': 'yacht-side.webp',
 };
 
 /** Extra art for the menu and game scenery. Precached with public/ by the existing PWA build. */
