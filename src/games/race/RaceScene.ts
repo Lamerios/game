@@ -15,6 +15,9 @@ import {
 import { HANGAR, PLANE_H, PLANE_W, planeSvg } from '../flight/art';
 import { claimPlanes, fromRace, goalProgress, goalText, nextPlane, parseFlight, planeById, planeLine, PLANES, recordFlight, SKY_TRACKS, type Plane } from '../flight/logic';
 import { runGarage } from './garage';
+import { earnPart, needText, pending, SLOTS, type SlotNeed } from './kit';
+import { kitTextures, vehicleKey } from './kitArt';
+import { runWorkshop } from './workshop';
 import { runPitStop } from './pitstop';
 import {
   BOOST_AFTER, boosterTask, boostSteps, carById, carLine, CARS, CAR_TRACKS, CRASHES_TO_PIT, FLAWLESS_BONUS, isFlawless, landingOptions, LINE_MAX, freshProgress, parseProgress, planRace, PRAISE_LINES,
@@ -226,7 +229,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private get vehicleKey() {
-    return this.sky ? `race-plane-${this.progress.plane}` : `race-car-${this.progress.car}`;
+    return vehicleKey(this.sky, this.sky ? this.progress.plane : this.progress.car, this.progress);
   }
 
   preload() {
@@ -241,6 +244,12 @@ export class RaceScene extends Phaser.Scene {
     for (const c of CARS) svgs[`race-car-${c.id}`] = carSvg(c);
     for (const c of PLANES) svgs[`race-plane-${c.id}`] = planeSvg(c);
     svgs['race-hangar'] = HANGAR;
+    // the cars and planes with their parts on (the save is read again in create)
+    try {
+      Object.assign(svgs, kitTextures(false, parseProgress(readStore<unknown>(STORE_KEY, null))), kitTextures(true, parseFlight(readStore<unknown>(SKY_STORE_KEY, null))));
+    } catch {
+      /* a broken save: the plain cars */
+    }
     for (const c of COLORS) svgs[`race-${c.id}`] = colorBlobSvg(c.paint);
     for (const [time, pal] of Object.entries(PALETTES)) {
       svgs[`race-skyline-${time}`] = skylineSvg(pal);
@@ -428,7 +437,7 @@ export class RaceScene extends Phaser.Scene {
     // the chosen car on a podium; tap to hear its name
     const car = carById(this.progress.car);
     this.keep(this.add.ellipse(330, 330, 380, 70, 0xffd166, 0.9).setStrokeStyle(5, 0x14213d));
-    const img = this.keep(this.add.image(330, 330, `race-car-${car.id}`).setOrigin(0.5, 0.92).setScale(0.75));
+    const img = this.keep(this.add.image(330, 330, vehicleKey(false, car.id, this.progress)).setOrigin(0.5, 0.92).setScale(0.75));
     this.tweens.add({ targets: img, y: 320, yoyo: true, repeat: -1, duration: 420, ease: 'Sine.easeInOut' });
     img.setInteractive({ useHandCursor: true }).on('pointerup', () => {
       this.beep([660, 880], 0.08);
@@ -491,7 +500,7 @@ export class RaceScene extends Phaser.Scene {
       }
       gr.lineStyle(6, open ? 0xffd166 : 0x6c757d).strokeRoundedRect(-115, -85, 230, 170, 16);
       card.add(gr);
-      if (t.vehicle === 'plane') card.add(this.add.image(0, 34, `race-plane-${this.progress.plane}`).setDisplaySize(105, 65));
+      if (t.vehicle === 'plane') card.add(this.add.image(0, 34, this.vehicleKey).setDisplaySize(105, 65));
       card.add(this.add.text(0, -62, t.name, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold', stroke: '#14213d', strokeThickness: 6 }).setOrigin(0.5));
       card.add(this.add.text(0, -30, t.vehicle === 'car' ? `машина · ${t.lanes} полосы` : 'самолёт', { fontFamily: FONT, fontSize: '17px', color: '#14213d', backgroundColor: '#ffd166', padding: { x: 6, y: 2 } }).setOrigin(0.5));
       const stars = this.progress.stars[i] ?? 0;
@@ -557,7 +566,7 @@ export class RaceScene extends Phaser.Scene {
 
     // the chosen plane on the runway; tap to hear its name
     const pl = planeById(this.progress.plane);
-    const img = this.keep(this.add.image(330, 380, `race-plane-${pl.id}`).setOrigin(0.5, 0.9).setScale(0.72));
+    const img = this.keep(this.add.image(330, 380, vehicleKey(true, pl.id, this.progress)).setOrigin(0.5, 0.9).setScale(0.72));
     this.tweens.add({ targets: img, y: 370, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
     img.setInteractive({ useHandCursor: true }).on('pointerup', () => {
       this.beep([660, 880], 0.08);
@@ -717,7 +726,7 @@ export class RaceScene extends Phaser.Scene {
     // the car
     this.car = this.plane
       ? this.keep(this.add.image(W / 2, CAR_Y, this.vehicleKey).setOrigin(0.5, 0.9).setDisplaySize(PLANE_PX, (PLANE_PX * PLANE_H) / PLANE_W).setDepth(2000))
-      : this.keep(this.add.image(W / 2, CAR_Y, `race-car-${this.progress.car}`).setOrigin(0.5, 1).setDisplaySize(CAR_PX, (CAR_PX * CAR_H) / CAR_W).setDepth(2000));
+      : this.keep(this.add.image(W / 2, CAR_Y, this.vehicleKey).setOrigin(0.5, 1).setDisplaySize(CAR_PX, (CAR_PX * CAR_H) / CAR_W).setDepth(2000));
     this.brakeGlow = this.keep(this.add.ellipse(W / 2, CAR_Y - 90, 320, 60, 0xff3030, 0).setDepth(2001));
 
     this.drawHud();
@@ -1573,6 +1582,45 @@ export class RaceScene extends Phaser.Scene {
 
   // ---------- results ----------
 
+  /**
+   * The right side of the results when no new car came: a new part to put on
+   * (a box and a button to the workshop), or what the next part takes.
+   */
+  private kitCard(vid: string, won: boolean, need: SlotNeed | undefined, d: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
+    const p = this.progress;
+    const on = (p.kit[vid] ?? []).length;
+    const waits = pending(p, vid) > 0;
+    if (!waits && (on >= SLOTS || !need)) return;
+    const x = 950;
+    d(this.add.text(x, 160, won ? 'Новая деталь!' : waits ? 'Деталь ждёт!' : 'Следующая деталь', { fontFamily: FONT, fontSize: waits ? '44px' : '34px', color: '#ffd166', fontStyle: 'bold', stroke: '#14213d', strokeThickness: 8 }).setOrigin(0.5));
+    d(this.add.ellipse(x, 400, 380, 70, 0xffd166, waits ? 0.9 : 0.3).setStrokeStyle(5, 0xffffff));
+    const img = d(this.add.image(x, 400, this.vehicleKey).setOrigin(0.5, 0.92).setScale(this.sky ? 0.62 : 0.7));
+    for (let i = 0; i < SLOTS; i++) d(this.add.circle(x - 88 + i * 44, 456, 13, i < on ? 0x52d273 : 0xffffff, i < on ? 1 : 0.25).setStrokeStyle(3, 0x14213d));
+    if (waits) {
+      // a gift box bounces on the podium
+      const box = d(this.add.container(x + 150, 340));
+      box.add(this.add.rectangle(0, 0, 70, 58, 0xe63946).setStrokeStyle(4, 0x14213d));
+      box.add(this.add.rectangle(0, 0, 14, 58, 0xffd166));
+      box.add(this.add.rectangle(0, -8, 70, 10, 0xffd166));
+      this.tweens.add({ targets: box, y: 320, yoyo: true, repeat: -1, duration: 380, ease: 'Sine.easeInOut' });
+      if (won) this.tweens.add({ targets: img, y: 380, yoyo: true, duration: 300, delay: 900 });
+      d(button(this, x, 530, 'Поставить', () => this.openWorkshop(vid), { w: 300, h: 70, color: 0x38b000 }));
+    } else if (need) {
+      d(this.add.text(x, 520, needText(need, this.sky), { fontFamily: FONT, fontSize: '28px', color: '#ffffff', align: 'center', wordWrap: { width: 420 } }).setOrigin(0.5));
+      d(this.add.text(x, 556, `${this.sky ? 'на своём маршруте' : 'на своей трассе'} или труднее`, { fontFamily: FONT, fontSize: '22px', color: '#adb5bd' }).setOrigin(0.5));
+    }
+  }
+
+  /** Straight from the results to the workshop; back to the menu after. */
+  private openWorkshop(id: string) {
+    this.clear();
+    this.run++;
+    const run = this.run;
+    void runWorkshop(this.garageHost(), run, this.sky, id).then(() => {
+      if (run === this.run && this.sys.isActive()) this.showMenu();
+    });
+  }
+
   private showResults() {
     const tracks = this.tracks;
     const before = tracks.map((_, i) => unlocked(this.progress, i));
@@ -1609,6 +1657,10 @@ export class RaceScene extends Phaser.Scene {
       this.progress = c.progress;
       newPlanes = [...newPlanes, ...c.planes];
     }
+    // a part for the car (plane) the race was driven in: see kit.ts
+    const vid = this.sky ? this.progress.plane : this.progress.car;
+    const kit = earnPart(this.progress, vid, { stars: starsFor(this.correct), flawless: isFlawless(outcome), practice });
+    this.progress = kit.progress;
     const levelUp = this.progress.level > was;
     const levelDown = this.progress.level < was;
     this.save();
@@ -1616,7 +1668,7 @@ export class RaceScene extends Phaser.Scene {
     const stars = starsFor(this.correct);
     const flawless = isFlawless(outcome);
     const prizeId = this.sky ? newPlanes.map((p) => p.id).join(',') || undefined : newCar?.id;
-    this.tele?.end({ completed: true, stars, score: this.correct, crashes: this.crashes, bumps: this.bumps, unlocked: opened, coins, flawless, prize: prizeId, practice, level: this.progress.level, ...(level ? levelLog(level) : {}) });
+    this.tele?.end({ completed: true, stars, score: this.correct, crashes: this.crashes, bumps: this.bumps, unlocked: opened, coins, flawless, prize: prizeId, practice, level: this.progress.level, ...(kit.won ? { part: vid } : {}), ...(level ? levelLog(level) : {}) });
     const prize: { id: string; name: string; key: string; line: string } | undefined = this.sky
       ? newPlanes[0] && { id: newPlanes[0].id, name: newPlanes[0].name, key: `race-plane-${newPlanes[0].id}`, line: planeLine(newPlanes[0].id) }
       : newCar && { id: newCar.id, name: newCar.name, key: `race-car-${newCar.id}`, line: carLine(newCar.id) };
@@ -1627,13 +1679,16 @@ export class RaceScene extends Phaser.Scene {
     };
     d(this.add.rectangle(W / 2, H / 2, W, H, 0x14213d, 0.85).setInteractive());
     d(this.add.text(W / 2, 70, this.sky ? 'Посадка!' : 'Финиш!', { fontFamily: FONT, fontSize: '76px', color: '#ffd166', fontStyle: 'bold', stroke: '#e63946', strokeThickness: 10 }).setOrigin(0.5));
-    const sx = prize ? 330 : W / 2;
+    const kitSide = !prize && (pending(this.progress, vid) > 0 || ((this.progress.kit[vid] ?? []).length < SLOTS && !!kit.need));
+    const side = !!prize || kitSide;
+    const sx = side ? 330 : W / 2;
     for (let k = 0; k < 3; k++) {
       const st = d(this.add.image(sx - 150 + k * 150, 200, k < stars ? 'race-star' : 'race-star-off').setDisplaySize(130, 130).setScale(0));
       this.tweens.add({ targets: st, scale: 130 / 120, delay: 300 + k * 350, duration: 400, ease: 'Back.easeOut', onStart: () => k < stars && this.beep([660 + k * 220], 0.12) });
     }
-    d(this.add.text(sx, 310, `${this.childName}, правильных слов: ${this.correct} из ${this.rows.length}`, { fontFamily: FONT, fontSize: prize ? '32px' : '40px', color: '#ffffff' }).setOrigin(0.5));
-    d(this.add.text(sx, 356, 'Три звезды — 10 слов, две — 7, одна — 5', { fontFamily: FONT, fontSize: '22px', color: '#adb5bd' }).setOrigin(0.5));
+    d(this.add.text(sx, 310, `${this.childName}, правильных слов: ${this.correct} из ${this.rows.length}`, { fontFamily: FONT, fontSize: side ? '32px' : '40px', color: '#ffffff' }).setOrigin(0.5));
+    const need = (n: number) => [...Array(this.rows.length + 1).keys()].find((c) => starsFor(c) >= n);
+    d(this.add.text(sx, 356, `Три звезды — ${need(3)} слов, две — ${need(2)}, одна — ${need(1)}`, { fontFamily: FONT, fontSize: '22px', color: '#adb5bd' }).setOrigin(0.5));
     // coins earned
     d(this.add.image(sx - 90, 412, 'race-coin').setDisplaySize(50, 50));
     const coinText = d(this.add.text(sx - 56, 412, `+0`, { fontFamily: FONT, fontSize: '40px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0, 0.5));
@@ -1678,12 +1733,14 @@ export class RaceScene extends Phaser.Scene {
         void this.talk(english(prize.line));
       }, { w: 300, h: 70, color: 0x38b000 }));
     }
+    if (!prize) this.kitCard(vid, kit.won, kit.need, d);
     d(button(this, W / 2 - 330, 640, 'Ещё раз', () => this.startRace(this.trackIdx), { w: 280, h: 96, color: 0xe63946 }));
     d(button(this, W / 2, 640, this.sky ? 'Маршруты' : 'Трассы', () => this.showMenu(), { w: 280, h: 96, color: 0x277da1 }));
     d(button(this, W / 2 + 330, 640, 'Домой', () => this.scene.start('Menu'), { w: 280, h: 96, color: 0x6c757d }));
     const lines: Utterance[] = [this.ru(`raccoon.race.finish.${stars}`)];
     if (prize) lines.push(this.ru(this.sky ? 'raccoon.sky.newplane' : 'raccoon.race.newcar'), english(prize.line));
     if (practice && flawless && !this.sky) lines.push(this.ru('raccoon.race.practice.car'));
+    if (kit.won) lines.push(this.ru('raccoon.race.kit.won'));
     if (levelUp) lines.push(this.ru('raccoon.race.levelup'));
     else if (opened) lines.push(this.ru('raccoon.race.unlock'));
     void this.wait(1400).then((alive) => alive && this.talk(...lines));

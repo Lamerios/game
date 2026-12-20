@@ -1,6 +1,7 @@
 import { COLORS, NUMBERS, PICTURES, type Word } from '../snake/logic';
 import { int, pick, shuffle, type Rng } from '../common/rng';
 import type { GameEvent } from '../../core/analytics';
+import { kitEnglish, parseKit } from './kit';
 
 /**
  * «Гонка слов»: rules without Phaser, so they can be tested.
@@ -214,13 +215,17 @@ export interface Progress {
    * easier tracks are practice.
    */
   level: number;
+  /** Parts on each car (plane), "kind:colour[:size]", see kit.ts. */
+  kit: Record<CarId, string[]>;
+  /** Parts won for each car (plane); more than on it = a part waiting in the garage. */
+  kitWon: Record<CarId, number>;
 }
 
 export const MAX_NITRO = 3;
 export const FLAWLESS_BONUS = 5;
 
 export const freshProgress = (tracks: readonly Track[] = CAR_TRACKS, starterPlanes: readonly CarId[] = ['p-red']): Progress => ({
-  car: 'red', cars: [...STARTER_CARS], plane: starterPlanes[0] ?? 'p-red', planes: [...starterPlanes], stars: tracks.map(() => 0), misses: {}, seen: {}, coins: 0, nitro: 0, flawless: 0, level: 0, runs: 0, words: 0,
+  car: 'red', cars: [...STARTER_CARS], plane: starterPlanes[0] ?? 'p-red', planes: [...starterPlanes], stars: tracks.map(() => 0), misses: {}, seen: {}, coins: 0, nitro: 0, flawless: 0, level: 0, runs: 0, words: 0, kit: {}, kitWon: {},
 });
 
 /** For saves made before the level existed: the track after the last one with three stars. */
@@ -259,6 +264,7 @@ export function parseProgress(raw: unknown, tracks: readonly Track[] = CAR_TRACK
     car, cars: [...new Set(cars)], plane, planes, stars, misses: counts(p.misses, 20), seen: counts(p.seen, 999),
     coins: nat(p.coins), nitro: nat(p.nitro, MAX_NITRO), flawless: nat(p.flawless), runs: nat(p.runs), words: nat(p.words),
     level: typeof p.level === 'number' ? Math.min(nat(p.level), tracks.length - 1) : guessLevel(stars, tracks.length),
+    ...parseKit(p.kit, p.kitWon),
   };
 }
 
@@ -354,6 +360,7 @@ export const nitroPrice = (rng: Rng) => int(rng, 3, 9);
 export function englishLines(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const c of CARS) out[carLine(c.id)] = c.en;
+  Object.assign(out, kitEnglish());
   out['race.go'] = 'Go!';
   out['race.great'] = 'Great!';
   out['race.yes'] = 'Yes!';
