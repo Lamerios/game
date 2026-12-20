@@ -230,6 +230,16 @@ export const GAMES: GameEntry[] = [
     isNew: true,
   },
   {
+    id: 'expedition',
+    scene: 'Expedition',
+    title: 'Маяк погас',
+    subtitle: 'История: радио, дорога, механизм',
+    skills: ['english', 'cause', 'logic'],
+    color: 0x14213d,
+    icon: { key: 'menu-expedition', url: `${BASE}snake/flashlight.webp` },
+    isNew: true,
+  },
+  {
     // Opened from «Машина Болтика» (the «Опыты» button); hidden from the menu, still reachable by #lab.
     id: 'lab',
     scene: 'Lab',

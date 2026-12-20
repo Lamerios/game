@@ -176,6 +176,18 @@ export const clipId = (who: Speaker, text: string) => `dlg.${voiceOf(who)}.${slu
 /** "This is Max." — the radio introduces the guests before the first name scenes. */
 export const introLine = (g: Guest) => `This is ${g.name}.`;
 
+/**
+ * The lighthouse story («Маяк погас», plan W02): Lily calls the lighthouse,
+ * the keeper (the radio voice) says which box to bring.
+ */
+export const BOX_COLORS = ['red', 'blue', 'green'] as const;
+export type BoxColor = (typeof BOX_COLORS)[number];
+export const lighthouseTalk = (c: BoxColor): Line[] => [
+  G('lily', 'Hello, lighthouse! What do you need?'),
+  H(`The lamp is broken. Please bring the ${c} box.`),
+  G('lily', 'OK! The ' + c + ' box.'),
+];
+
 /** Every English clip the radio needs: id → text. */
 export function radioClips(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -186,6 +198,7 @@ export function radioClips(): Record<string, string> {
     d.lines.forEach((l) => add(l.who, l.text));
     if (d.mode === 'reply') for (const o of d.options) add(d.guest, String(o));
   }
+  for (const c of BOX_COLORS) lighthouseTalk(c).forEach((l) => add(l.who, l.text));
   for (const g of GUESTS) {
     add('host', introLine(g));
     add(g.id, g.name);

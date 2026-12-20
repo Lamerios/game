@@ -6,9 +6,9 @@ import { button, FONT, H, W } from '../../scenes/ui';
 import { beep, bell } from '../common/beep';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
-import { LAB_WORD } from './content';
+import { KINDS, LAB_WORD, LABS } from './content';
 import { GAME_ID, planRound, readSave, record, SAVE_KEY, type Experiment, type LabSave } from './logic';
-import { answerOf, gearSpeed, gearTurn, hydraulic, kindOf, moment, pulley, rampDist, rampTime, simulate, type Lab, type Side, type Turn } from './models';
+import { answerOf, mirror, variant, type Kind, gearSpeed, gearTurn, hydraulic, kindOf, moment, pulley, rampDist, rampTime, simulate, type Lab, type Side, type Turn } from './models';
 
 const HUD = 40;
 const PANEL = [540, 1000] as const;
@@ -39,8 +39,15 @@ export class LabScene extends Phaser.Scene {
   private picked?: Side;
   private shownResult = false;
 
+  /** Started from a story (an expedition): one experiment of this kind, then back. */
+  private only?: Kind;
+
   constructor() {
     super('Lab');
+  }
+
+  init(data?: { only?: Kind }) {
+    this.only = data?.only && KINDS.includes(data.only) ? data.only : undefined;
   }
 
   create() {
@@ -131,9 +138,11 @@ export class LabScene extends Phaser.Scene {
 
   private async round(first: boolean) {
     this.clear();
-    if (first && !(await this.talk(phrase('raccoon.lab.intro')))) return;
-    const plan = planRound(this.save, this.rng);
-    this.run = startRun(GAME_ID, { open: this.save.open });
+    if (first && !this.only && !(await this.talk(phrase('raccoon.lab.intro')))) return;
+    const only = this.only;
+    const card = only && LABS.find((l) => kindOf(l) === only);
+    const plan: Experiment[] = card ? [{ kind: only, first: this.rng() < 0.5 ? card : mirror(card), transfer: variant(card, this.rng, `${card.id}t`) }] : planRound(this.save, this.rng);
+    this.run = startRun(GAME_ID, { open: this.save.open, ...(only ? { story: only } : {}) });
     let right = 0;
     for (let i = 0; i < plan.length; i++) {
       const r = await this.experiment(plan[i]!, i);
@@ -142,6 +151,10 @@ export class LabScene extends Phaser.Scene {
     }
     this.run.end({ completed: true, reason: 'finished', score: right });
     this.run = undefined;
+    if (only) {
+      goHome(this);
+      return;
+    }
     this.more();
   }
 
@@ -150,7 +163,7 @@ export class LabScene extends Phaser.Scene {
     let right = 0;
     for (const [lab, transfer] of [[e.first, false], [e.transfer, true]] as const) {
       this.clear();
-      this.title(`Опыт ${idx + 1} из 2${transfer ? ' · новая установка' : ''}`);
+      this.title(`${this.only ? 'Механизм маяка' : `Опыт ${idx + 1} из 2`}${transfer ? ' · новая установка' : ''}`);
       if (transfer && !(await this.talk(phrase('raccoon.lab.transfer')))) return undefined;
       const ok = await this.task(lab, transfer);
       if (ok === undefined) return undefined;
