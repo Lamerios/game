@@ -84,5 +84,13 @@ voice.onFallback = (clip, reason) => {
   analytics.log('app', 'voice.fallback', { clip, reason });
 };
 
+// The page in the background (phone locked, another app): no voice (the hidden time
+// is left out of play and answer times in core/analytics). Back: the line that was on
+// air starts again from its beginning (plan A02).
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) voice.pause();
+  else voice.resume();
+});
+
 // Dev-only handle for automated play-through tests.
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;

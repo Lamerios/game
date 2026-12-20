@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { Analytics, type GameEvent } from '../src/core/analytics';
+import { Analytics, hiddenTotal, setHidden, type GameEvent } from '../src/core/analytics';
 import { buildReport, eventsToCsv, plural, reportToMarkdown } from '../src/core/analyticsReport';
 
 describe('Analytics log', () => {
@@ -20,6 +20,30 @@ describe('Analytics log', () => {
     const end = ev.at(-1)!.data!;
     expect(end).toMatchObject({ completed: true, answers: 3, correct: 2, items: 2, stars: 3 });
     expect(new Set(ev.map((e) => e.run)).size).toBe(1);
+  });
+
+  it('counts the same word shown twice (two taskIds) as two tries, and leaves hidden time out', async () => {
+    const a = new Analytics('t-an-task');
+    const run = a.startRun('race');
+    run.ask('cat', { taskId: 't.0' });
+    run.answer({ item: 'cat', correct: false, chosen: 'dog', taskId: 't.0' });
+    // the repair row: the same word, a new presentation
+    run.ask('cat', { taskId: 't.r0' });
+    run.answer({ item: 'cat', correct: true, taskId: 't.r0' });
+    const t0 = Date.now();
+    setHidden(true, t0);
+    setHidden(false, t0 + 15 * 60000);
+    expect(hiddenTotal(t0 + 15 * 60000 + 5)).toBeGreaterThanOrEqual(15 * 60000);
+    run.end();
+    const ev = await a.all();
+    const answers = ev.filter((e) => e.type === 'answer').map((e) => e.data?.firstTry);
+    expect(answers).toEqual([false, true]);
+    const r = buildReport(ev);
+    expect(r.items.find((i) => i.item === 'cat')!.attempts).toBe(2);
+    const end = ev.at(-1)!.data!;
+    // the 15 hidden minutes are taken out of the time on screen (wallMs keeps the clock time)
+    expect(end.durationMs).toBe(0);
+    expect(end.wallMs).toBeDefined();
   });
 
   it('closes a forgotten run as abandoned when the game starts again', async () => {

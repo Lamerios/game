@@ -457,7 +457,8 @@ export class TorpedoScene extends Phaser.Scene {
             this.flying = false;
             return;
           }
-          this.run?.answer({ item, correct, firstTry: correct && wrong === 0 && misses === 0, chosen: correct ? undefined : faceId(boat.face), ms: Date.now() - t0, level: this.level, skill: t.kind });
+          // knowledge and aim apart (plan A06): a missed or blocked shot is aim, only a wrong boat is the word
+          this.run?.answer({ item, correct, firstTry: correct && wrong === 0, chosen: correct ? undefined : faceId(boat.face), ms: Date.now() - t0, level: this.level, skill: t.kind, aimMisses: misses });
           if (correct) {
             this.onShot = undefined;
             const ok = await this.sink(boat, t, wrong === 0 && misses === 0);
@@ -476,10 +477,11 @@ export class TorpedoScene extends Phaser.Scene {
     this.task = undefined;
     if (!solved) return false;
     this.total++;
-    const ok = isClean(wrong, misses);
-    if (ok) this.clean++;
+    // the game's score still wants a clean shot; the word log only asks whether the right boat was picked
+    if (isClean(wrong, misses)) this.clean++;
     const word = t.kind === 'count' ? itemOf(t) : t.boats[t.answer]!.cargo ?? t.boats[t.answer]!.color;
-    recordWord(word, ok, GAME_ID);
+    // a wrong boat in a colour + cargo task can't tell which of the two words was missed: no miss for either
+    if (!(t.kind === 'combo' && wrong > 0)) recordWord(word, wrong === 0, GAME_ID);
     return true;
   }
 

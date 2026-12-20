@@ -25,6 +25,10 @@ export class Voice {
   /** Settles when the current line has been spoken to the end, or was cut off. */
   private ended: Promise<void> = Promise.resolve();
   private endLine?: () => void;
+  /** The line on air, to start it again from its beginning after the page was hidden. */
+  private current?: { segs: Seg[]; done: () => void; clips: boolean };
+  /** The page is hidden: no sound, and the wait for a line's end doesn't run out. */
+  private paused = false;
 
   /** Told when a line goes to the browser voice instead of clips (analytics: voice quality). */
   onFallback?: (clip: string, reason: 'no_clip' | 'no_audio' | 'load_failed') => void;
@@ -73,8 +77,12 @@ export class Voice {
     const token = this.token;
     this.ended = new Promise((resolve) => (this.endLine = resolve));
     const done = () => {
-      if (token === this.token) this.endLine?.();
+      if (token !== this.token) return;
+      this.current = undefined;
+      this.playing = [];
+      this.endLine?.();
     };
+    this.current = { segs: this.voicedSegs(utt), done, clips: !!this.ctx && this.hasClips(utt) };
     if (!this.ctx || !this.hasClips(utt)) {
       this.fellBack(utt, this.ctx ? 'no_clip' : 'no_audio');
       this.speakWeb(utt, done);
@@ -93,7 +101,50 @@ export class Voice {
    * some browsers never report the end of a speechSynthesis line.
    */
   idle(maxMs = 10000): Promise<void> {
-    return Promise.race([this.ended, new Promise<void>((r) => setTimeout(r, maxMs))]);
+    // the time-out only counts while the page is shown, so a hidden page doesn't skip lines
+    const out = new Promise<void>((r) => {
+      let left = maxMs;
+      const tick = setInterval(() => {
+        if (!this.paused) left -= 200;
+        if (left <= 0) {
+          clearInterval(tick);
+          r();
+        }
+      }, 200);
+      void this.ended.then(() => clearInterval(tick));
+    });
+    return Promise.race([this.ended, out]);
+  }
+
+  /** The page went to the background: silence now (plan A02). */
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    if (this.ctx?.state === 'running') void this.ctx.suspend();
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.pause();
+  }
+
+  /** The page is back: the line that was on air starts again from its beginning, nothing overlaps. */
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    const cur = this.current;
+    if (cur?.clips && this.playing.length && this.ctx) {
+      const token = this.token;
+      for (const s of this.playing) {
+        s.onended = null;
+        try {
+          s.stop();
+        } catch {
+          /* already ended */
+        }
+      }
+      this.playing = [];
+      void this.ctx.resume().then(() => this.playClips(cur.segs, token, cur.done)).catch(() => cur.done());
+      return;
+    }
+    if (this.ctx?.state === 'suspended') void this.ctx.resume();
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.resume();
   }
 
   stop(): void {
@@ -106,6 +157,7 @@ export class Voice {
       }
     }
     this.playing = [];
+    this.current = undefined;
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     this.endLine?.();
     this.endLine = undefined;

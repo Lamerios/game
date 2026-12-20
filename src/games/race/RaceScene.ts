@@ -22,7 +22,7 @@ import { kitTextures, vehicleKey } from './kitArt';
 import { runWorkshop } from './workshop';
 import { runPitStop } from './pitstop';
 import {
-  BOOST_AFTER, boosterTask, boostSteps, carById, carLine, CARS, CAR_TRACKS, CRASHES_TO_PIT, FLAWLESS_BONUS, isFlawless, landingOptions, LINE_MAX, freshProgress, parseProgress, planRace, PRAISE_LINES,
+  BOOST_AFTER, boosterTask, carById, carLine, CARS, CAR_TRACKS, CRASHES_TO_PIT, FLAWLESS_BONUS, isFlawless, landingOptions, LINE_MAX, freshProgress, parseProgress, planRace, PRAISE_LINES,
   CAR_FINISHES, isPractice, levelRules, levelStats, poolOf, recordRace, repairAt, repairRow, REPAIRS_PER_RACE, ROWS_PER_RACE, withLevel, starsFor, unlocked, type BoostTask, type Card, type Progress, type Row, type Track,
 } from './logic';
 
@@ -901,54 +901,50 @@ export class RaceScene extends Phaser.Scene {
     } else {
       v = -task.a;
     }
-    // where do we land?
-    const t1 = Date.now();
+    // where do we land? Two boosters are two stops: first +a, then +b (plan A04)
+    const steps: { from: number; v: number; text: string; line: string; skill: string; operation: string }[] = [];
     if (task.kind === 'sum') {
-      title.setText(`Два бустера: +${task.a} и +${task.b}. Мы на ${from}. Куда приедем?`);
-      void this.talk(this.ru('raccoon.race.boost.sum'));
+      steps.push({ from, v: task.a, text: `Первый бустер: +${task.a}. Мы на ${from}. Куда приедем?`, line: 'raccoon.race.boost.sum', skill: 'add', operation: 'sum1' });
+      steps.push({ from: from + task.a, v: task.b, text: `Второй бустер: +${task.b}. Мы на ${from + task.a}. Куда приедем?`, line: 'raccoon.race.where', skill: 'add', operation: 'sum2' });
     } else if (task.kind === 'minus') {
-      title.setText(`${this.plane ? 'Встречный ветер' : 'Лужа масла'}! Назад на ${task.a}. Мы на ${from}. Куда попадём?`);
-      void this.talk(this.ru(this.plane ? 'raccoon.race.wind' : 'raccoon.race.oil'));
+      steps.push({ from, v: -task.a, text: `${this.plane ? 'Встречный ветер' : 'Лужа масла'}! Назад на ${task.a}. Мы на ${from}. Куда попадём?`, line: this.plane ? 'raccoon.race.wind' : 'raccoon.race.oil', skill: 'subtract', operation: 'subtract' });
     } else {
-      title.setText(`Мы на ${from}, едем +${v}. Куда приедем?`);
-      void this.talk(this.ru('raccoon.race.where'));
+      steps.push({ from, v, text: `Мы на ${from}, едем +${v}. Куда приедем?`, line: 'raccoon.race.where', skill: 'number_line', operation: 'position' });
     }
-    const landing = landingOptions(from, v, this.rng);
-    const guess = await choose(landing.map((x) => ({ label: String(x), v: x, color: 0x277da1 })), 450);
-    if (!ok()) return false;
-    const right = Math.max(0, Math.min(LINE_MAX, from + boostSteps(task, v)));
-    this.tele?.answer({ item: `land-${from}${v < 0 ? '' : '+'}${v}`, correct: guess === right, chosen: String(guess), ms: Date.now() - t1, skill: task.kind === 'minus' ? 'subtract' : task.kind === 'compare' ? 'number_line' : 'add' });
-    this.boostTotal++;
-    if (guess === right) this.boostRight++;
-    title.setText(task.kind === 'sum' ? `${from} + ${task.a} + ${task.b} = ${right}` : v < 0 ? `${from} − ${-v} = ${right}` : `${from} + ${v} = ${right}`);
-    if (guess !== right && v > 0) {
-      // a wrong count burns the booster out: the car stays where it was
-      title.setText(`${title.text}\nНеверно, бустер сгорел!`);
-      this.tele?.event('boost.fizzle', { from, right, guess });
-      this.beep([300, 200, 120], 0.12, 'sawtooth', 0.06);
-      this.cameras.main.shake(250, 0.005);
-      for (let k = 0; k < 8; k++) {
-        const puff = d(this.add.circle(W / 2 + (k - 3.5) * 40, 520, 26, 0x6c757d, 0.8));
-        this.tweens.add({ targets: puff, y: 440 - this.rng() * 60, scale: 1.8, alpha: 0, duration: 900, delay: k * 40 });
+    let allRight = true;
+    for (const st of steps) {
+      const t1 = Date.now();
+      title.setText(st.text);
+      void this.talk(this.ru(st.line));
+      const landing = landingOptions(st.from, st.v, this.rng);
+      const guess = await choose(landing.map((x) => ({ label: String(x), v: x, color: 0x277da1 })), 450);
+      if (!ok()) return false;
+      const right = Math.max(0, Math.min(LINE_MAX, st.from + st.v));
+      const good = guess === right;
+      allRight &&= good;
+      this.tele?.answer({
+        item: `land-${st.from}${st.v < 0 ? '' : '+'}${st.v}`, correct: good, chosen: String(guess), ms: Date.now() - t1, skill: st.skill,
+        operation: st.operation, from: st.from, a: Math.abs(st.v), expected: right, support: good ? 'none' : 'count_together',
+      });
+      this.boostTotal++;
+      if (good) this.boostRight++;
+      title.setText(st.v < 0 ? `${st.from} − ${-st.v} = ${right}` : `${st.from} + ${st.v} = ${right}`);
+      if (st.v < 0) this.cameras.main.shake(300, 0.006);
+      // A wrong count no longer burns the booster out (that lost the whole boost while learning):
+      // we count on together, step by step, and the car gets there; only a right count earns the point.
+      if (!good && !(await this.talk(this.ru('raccoon.race.boost.together')))) return false;
+      const dir = right >= st.from ? 1 : -1;
+      for (let n = st.from + dir; dir > 0 ? n <= right : n >= right; n += dir) {
+        this.stepLine(n);
+        this.beep([440 + n * 12], 0.08);
+        // say each number to the end: "twenty-seven" takes longer than a step, and the next one would cut it off
+        if (n > 0) voice.say(english(`n${n}`));
+        await Promise.all([this.wait(good ? 600 : 800, run), n > 0 ? voice.idle(2500) : Promise.resolve()]);
+        if (!this.sys.isActive() || run !== this.run) return false;
       }
-      if (!(await this.talk(this.ru('raccoon.race.boost.fizzle'), english(`n${right}`)))) return false;
-      if (!(await this.wait(1500, run))) return false;
-      layer.forEach((o) => o.destroy());
-      return this.talk(this.ru('raccoon.race.boost.fizzle.next'));
-    }
-    if (task.kind === 'minus') this.cameras.main.shake(300, 0.006);
-    // count on (or back), one step per number, in English
-    const dir = right >= from ? 1 : -1;
-    for (let n = from + dir; dir > 0 ? n <= right : n >= right; n += dir) {
-      this.stepLine(n);
-      this.beep([440 + n * 12], 0.08);
-      // say each number to the end: "twenty-seven" takes longer than a step, and the next one would cut it off
-      if (n > 0) voice.say(english(`n${n}`));
-      await Promise.all([this.wait(600, run), n > 0 ? voice.idle(2500) : Promise.resolve()]);
-      if (!this.sys.isActive() || run !== this.run) return false;
     }
     layer.forEach((o) => o.destroy());
-    return this.talk(guess === right ? this.ru('raccoon.race.where.yes') : this.ru('raccoon.race.where.no'));
+    return this.talk(allRight ? this.ru('raccoon.race.where.yes') : this.ru('raccoon.race.where.no'));
   }
 
   private useNitro() {
@@ -1156,11 +1152,12 @@ export class RaceScene extends Phaser.Scene {
       this.cueRepeated = false;
       if (!(await this.wait(400, run))) return;
       if (!(await this.talk(this.cue))) return;
-      this.tele?.ask(row.target, { row: i });
+      const taskId = `${this.tele?.id}.${i}`;
+      this.tele?.ask(row.target, { row: i, taskId });
       const res = await this.askRow(row, i, run);
       if (!res || !ok()) return;
       this.results[i] = res.ok;
-      this.tele?.answer({ item: row.target, correct: res.ok, chosen: res.ok ? undefined : res.word, row: i, speed: Math.round(this.speed * 10) / 10 });
+      this.tele?.answer({ item: row.target, correct: res.ok, chosen: res.ok ? undefined : res.word, row: i, taskId, speed: Math.round(this.speed * 10) / 10 });
       this.dots[i]?.setFillStyle(res.ok ? 0x38b000 : 0xe63946, 1).setStrokeStyle(3, 0xffffff);
       if (res.ok) {
         this.correct++;
@@ -1237,10 +1234,11 @@ export class RaceScene extends Phaser.Scene {
     this.cueRepeated = false;
     if (!(await this.wait(300, run))) return false;
     if (!(await this.talk(this.ru('raccoon.race.repair'), this.cue))) return false;
-    this.tele?.ask(r.word, { row: r.row, repair: true });
+    const taskId = `${this.tele?.id}.r${r.row}`;
+    this.tele?.ask(r.word, { row: r.row, repair: true, taskId });
     const res = await this.askRow(row, r.row, run);
     if (!res) return false;
-    this.tele?.answer({ item: r.word, correct: res.ok, chosen: res.ok ? undefined : res.word, row: r.row, repair: true });
+    this.tele?.answer({ item: r.word, correct: res.ok, chosen: res.ok ? undefined : res.word, row: r.row, repair: true, taskId });
     this.tele?.event('repair.result', { item: r.word, row: r.row, ok: res.ok });
     this.cue = undefined;
     if (!res.ok) {
