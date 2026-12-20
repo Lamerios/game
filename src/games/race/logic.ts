@@ -130,20 +130,31 @@ export interface Row {
 }
 
 /** New words brought into one race at most (never seen before in the race). */
-export const NEW_PER_RACE = 3;
+export const NEW_PER_RACE = 2;
+/** Words due for their spaced check (core/wordLog) taken into one race at most. */
+export const DUE_PER_RACE = 3;
+/** Words missed in earlier races taken into one race at most. */
+export const WEAK_PER_RACE = 2;
+/** Wrong words that can be fixed once more in one race ("ремонт"). */
+export const REPAIRS_PER_RACE = 2;
+/** Rows between a wrong word and its repair row. */
+export const REPAIR_GAP = 3;
 
 /**
- * The words of one race: ROWS_PER_RACE targets. Words the child missed before
- * come back, a few never-seen words come in, the rest at random; never the
- * same word twice in a row.
+ * The words of one race: ROWS_PER_RACE targets. Words due for their spaced
+ * check (`due`, from core/wordLog, most overdue first) and words missed before
+ * come back, a few never-seen words come in, the rest from words met before;
+ * never the same word twice in a row.
  */
-export function planRace(track: Track, rng: Rng, misses: Record<string, number> = {}, seen: Record<string, number> = {}): Row[] {
+export function planRace(track: Track, rng: Rng, misses: Record<string, number> = {}, seen: Record<string, number> = {}, due: readonly string[] = []): Row[] {
   const pool = poolOf(track.pool);
+  const byId = new Map(pool.map((w) => [w.id, w]));
+  const dueW = due.map((id) => byId.get(id)).filter((w): w is Word => !!w).slice(0, DUE_PER_RACE);
   const ranked = shuffle(rng, pool).sort((a, b) => (misses[b.id] ?? 0) - (misses[a.id] ?? 0));
-  const weak = ranked.slice(0, Math.min(4, ranked.length)).filter((w) => (misses[w.id] ?? 0) > 0);
+  const weak = ranked.filter((w) => (misses[w.id] ?? 0) > 0 && !dueW.includes(w)).slice(0, WEAK_PER_RACE);
   const fresh = shuffle(rng, pool.filter((w) => !seen[w.id])).slice(0, NEW_PER_RACE);
   const targets: Word[] = [];
-  for (const w of [...weak, ...fresh]) if (!targets.includes(w)) targets.push(w);
+  for (const w of [...dueW, ...weak, ...fresh]) if (!targets.includes(w)) targets.push(w);
   // the rest from words met before, unless too few are known yet
   const known = pool.filter((w) => seen[w.id]);
   const base = known.length + fresh.length >= ROWS_PER_RACE ? known : pool;
@@ -159,21 +170,38 @@ export function planRace(track: Track, rng: Rng, misses: Record<string, number> 
     const j = order.findIndex((w, k) => k > i && w.id !== order[i]!.id && order[k - 1]!.id !== w.id);
     if (j > 0) [order[i], order[j]] = [order[j]!, order[i]!];
   }
+  return order.map((t, i) => layRow(t, pool, track, rng, track.cones && i > 0));
+}
+
+function layRow(t: Word, pool: readonly Word[], track: Track, rng: Rng, cones: boolean): Row {
   const spots: Spot[] = [];
   for (let h = 0; h < track.heights; h++) for (let l = 0; l < track.lanes; l++) spots.push({ lane: l, h });
-  return order.map((t, i) => {
-    const words = rowWords(t, pool, track, rng);
-    // On the road every lane has a board; in the air the cards take some of the spots.
-    const places = track.heights === 1 ? spots : shuffle(rng, spots).slice(0, words.length);
-    const cards = words.map((word, k) => ({ word, lane: places[k]!.lane, h: places[k]!.h }));
-    let cones: Spot[] = [];
-    if (track.cones && i > 0 && rng() < 0.6) {
-      const n = int(rng, 1, Math.max(1, spots.length - (track.heights === 1 ? 2 : 3)));
-      cones = shuffle(rng, spots).slice(0, Math.min(n, spots.length - 1));
-    }
-    return { target: t.id, cards, cones };
-  });
+  const words = rowWords(t, pool, track, rng);
+  // On the road every lane has a board; in the air the cards take some of the spots.
+  const places = track.heights === 1 ? spots : shuffle(rng, spots).slice(0, words.length);
+  const cards = words.map((word, k) => ({ word, lane: places[k]!.lane, h: places[k]!.h }));
+  let out: Spot[] = [];
+  if (cones && rng() < 0.6) {
+    const n = int(rng, 1, Math.max(1, spots.length - (track.heights === 1 ? 2 : 3)));
+    out = shuffle(rng, spots).slice(0, Math.min(n, spots.length - 1));
+  }
+  return { target: t.id, cards, cones: out };
 }
+
+/**
+ * A repair row: the word missed a few rows ago once more, among new neighbours
+ * (other boards than the first time, where the pool allows), no cones.
+ */
+export function repairRow(track: Track, target: string, rng: Rng, before: readonly string[] = []): Row {
+  const pool = poolOf(track.pool);
+  const t = pool.find((w) => w.id === target) ?? pool[0]!;
+  const fresher = pool.filter((w) => !before.includes(w.id) || w.id === target);
+  const use = fresher.length > track.lanes * 2 ? fresher : pool;
+  return layRow(t, use, track, rng, false);
+}
+
+/** The row after which a word missed on row `i` comes back for its repair (the last row at most). */
+export const repairAt = (i: number, rows: number) => Math.min(i + REPAIR_GAP, rows - 1);
 
 function rowWords(target: Word, pool: readonly Word[], track: Track, rng: Rng): string[] {
   const n = track.lanes;
@@ -220,13 +248,22 @@ export interface Progress {
   kit: Record<CarId, string[]>;
   /** Parts won for each car (plane); more than on it = a part waiting in the garage. */
   kitWon: Record<CarId, number>;
+  /**
+   * Finished races (with a star at least) on the own track or harder since the
+   * last car: CAR_FINISHES of them bring the next car too, so a race with a
+   * mistake is still worth finishing. A race without mistakes brings it at once.
+   */
+  toCar: number;
 }
+
+/** Finished races that bring the next car without a flawless one. */
+export const CAR_FINISHES = 3;
 
 export const MAX_NITRO = 3;
 export const FLAWLESS_BONUS = 5;
 
 export const freshProgress = (tracks: readonly Track[] = CAR_TRACKS, starterPlanes: readonly CarId[] = ['p-red']): Progress => ({
-  car: 'red', cars: [...STARTER_CARS], plane: starterPlanes[0] ?? 'p-red', planes: [...starterPlanes], stars: tracks.map(() => 0), misses: {}, seen: {}, coins: 0, nitro: 0, flawless: 0, level: 0, runs: 0, words: 0, kit: {}, kitWon: {},
+  car: 'red', cars: [...STARTER_CARS], plane: starterPlanes[0] ?? 'p-red', planes: [...starterPlanes], stars: tracks.map(() => 0), misses: {}, seen: {}, coins: 0, nitro: 0, flawless: 0, level: 0, runs: 0, words: 0, kit: {}, kitWon: {}, toCar: 0,
 });
 
 /** For saves made before the level existed: the track after the last one with three stars. */
@@ -266,6 +303,7 @@ export function parseProgress(raw: unknown, tracks: readonly Track[] = CAR_TRACK
     coins: nat(p.coins), nitro: nat(p.nitro, MAX_NITRO), flawless: nat(p.flawless), runs: nat(p.runs), words: nat(p.words),
     level: typeof p.level === 'number' ? Math.min(nat(p.level), tracks.length - 1) : guessLevel(stars, tracks.length),
     ...parseKit(p.kit, p.kitWon),
+    toCar: nat(p.toCar, CAR_FINISHES - 1),
   };
 }
 
@@ -323,13 +361,17 @@ export function recordRace(p: Progress, track: number, o: RaceOutcome, tracks: r
   const practice = isPractice(p, track);
   const coins = practice ? practiceCoins(o.correct) : o.correct + (flawless ? FLAWLESS_BONUS : 0);
   const air = tracks[track]?.vehicle === 'plane';
-  const won = flawless && !practice && !air ? nextCar(p) : undefined;
+  const next = !practice && !air ? nextCar(p) : undefined;
+  const finished = next && starsFor(o.correct) > 0 ? p.toCar + 1 : p.toCar;
+  // one car a race at most: flawless, or the third finish since the last car
+  const won = next && (flawless || finished >= CAR_FINISHES) ? next : undefined;
+  const toCar = won ? 0 : Math.min(finished, CAR_FINISHES - 1);
   const prize: Prize | undefined = won ? { kind: 'car', item: won } : undefined;
   const cars = won ? [...p.cars, won.id] : p.cars;
   // in the air only flights on the own route or harder count as "without mistakes" (plane goals use it)
   const clean = flawless && !(air && practice);
   return {
-    progress: { ...p, stars, misses, seen, cars, coins: p.coins + coins, flawless: p.flawless + (clean ? 1 : 0), runs: p.runs + 1, words: Math.min(p.words + o.correct, 1e6) },
+    progress: { ...p, stars, misses, seen, cars, toCar, coins: p.coins + coins, flawless: p.flawless + (clean ? 1 : 0), runs: p.runs + 1, words: Math.min(p.words + o.correct, 1e6) },
     prize,
     coins,
     practice,

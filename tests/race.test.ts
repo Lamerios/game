@@ -7,7 +7,7 @@ import { mulberry32 } from '../src/games/common/rng';
 import { PICTURES } from '../src/games/snake/logic';
 import {
   BOOST_AFTER, boosterTask, boostSteps, CARS, englishLines, freshProgress, isFlawless, landingOptions, LINE_MAX, makeMaze, mazeDistances, mazeSize,
-  historyFromEvents, repairProgress, isPractice, LEVEL_RULES, levelStats, nextCar, nitroPrice, practiceCoins, withLevel, numberWords, parseProgress, planRace, poolOf, PRAISE_LINES, recordRace, ROWS_PER_RACE, starsFor, STARTER_CARS, TRACKS, unlocked,
+  CAR_FINISHES, DUE_PER_RACE, historyFromEvents, repairAt, repairRow, REPAIRS_PER_RACE, repairProgress, isPractice, LEVEL_RULES, levelStats, nextCar, nitroPrice, practiceCoins, withLevel, numberWords, parseProgress, planRace, poolOf, PRAISE_LINES, recordRace, ROWS_PER_RACE, starsFor, STARTER_CARS, TRACKS, unlocked,
   type RaceOutcome,
 } from '../src/games/race/logic';
 import { SKY_TRACKS } from '../src/games/flight/logic';
@@ -81,6 +81,67 @@ describe('race', () => {
       const fresh = new Set(planRace(t, rng, {}, seen).map((r) => r.target).filter((id) => !seen[id]));
       expect(fresh.size).toBeLessThanOrEqual(3);
     }
+  });
+
+  it('takes due words into a race, a few at most', () => {
+    const t = TRACKS[1]!;
+    const ids = poolOf(t.pool).map((w) => w.id);
+    const seen = Object.fromEntries(ids.map((id) => [id, 1]));
+    const due = ids.slice(0, 6);
+    for (let k = 0; k < 20; k++) {
+      const targets = planRace(t, mulberry32(k), {}, seen, due).map((r) => r.target);
+      expect(targets.filter((id) => due.slice(0, DUE_PER_RACE).includes(id)).length).toBeGreaterThanOrEqual(DUE_PER_RACE);
+      expect(targets).toHaveLength(ROWS_PER_RACE);
+    }
+    // a due word that the track can't show is skipped
+    expect(planRace(t, mulberry32(1), {}, seen, ['no-such-word']).map((r) => r.target)).not.toContain('no-such-word');
+  });
+
+  it('lays a repair row: the target once, new neighbours, no cones, a few rows later', () => {
+    for (const t of [...TRACKS, ...SKY_TRACKS]) {
+      const rng = mulberry32(9);
+      const first = planRace(t, rng)[0]!;
+      const r = repairRow(t, first.target, rng, first.cards.map((c) => c.word));
+      expect(r.target).toBe(first.target);
+      expect(r.cards.filter((c) => c.word === r.target)).toHaveLength(1);
+      expect(new Set(r.cards.map((c) => c.word)).size).toBe(t.lanes);
+      expect(r.cones).toEqual([]);
+      const others = r.cards.map((c) => c.word).filter((w) => w !== r.target);
+      const old = first.cards.map((c) => c.word);
+      if (poolOf(t.pool).length > t.lanes * 3) expect(others.some((w) => old.includes(w))).toBe(false);
+    }
+    expect(repairAt(0, 9)).toBe(3);
+    expect(repairAt(7, 9)).toBe(8);
+    expect(repairAt(8, 9)).toBe(8);
+    expect(REPAIRS_PER_RACE).toBe(2);
+  });
+
+  it('gives the next car for three finished races too, one car a race at most', () => {
+    let p = freshProgress();
+    const ok = outcome({ correct: 6, missed: ['cat'] });
+    const got: (string | undefined)[] = [];
+    for (let i = 0; i < CAR_FINISHES; i++) {
+      const r = recordRace(p, 0, ok);
+      got.push(r.prize?.item.id);
+      p = r.progress;
+    }
+    expect(got.filter(Boolean)).toHaveLength(1);
+    expect(got[CAR_FINISHES - 1]).toBe(CARS[STARTER_CARS.length]!.id);
+    expect(p.toCar).toBe(0);
+    // a race without a star doesn't count, a practice track doesn't either
+    expect(recordRace(p, 0, outcome({ correct: 2 })).progress.toCar).toBe(0);
+    expect(recordRace({ ...p, level: 1 }, 0, ok).progress.toCar).toBe(0);
+    // two finishes, then a flawless race: the car at once, the count starts again
+    p = recordRace(recordRace(p, 0, ok).progress, 0, ok).progress;
+    expect(p.toCar).toBe(2);
+    const r = recordRace(p, 0, outcome({ correct: ROWS_PER_RACE }));
+    expect(r.prize).toBeDefined();
+    expect(r.progress.toCar).toBe(0);
+    expect(parseProgress(JSON.parse(JSON.stringify(p))).toCar).toBe(2);
+    expect(parseProgress({ toCar: 99 }).toCar).toBe(CAR_FINISHES - 1);
+    // a full garage: nothing more to count
+    const full = { ...freshProgress(), cars: CARS.map((c) => c.id) };
+    expect(recordRace(full, 0, ok).progress.toCar).toBe(0);
   });
 
   it('keeps the best stars, opens tracks in order, counts coins and remembers missed words', () => {

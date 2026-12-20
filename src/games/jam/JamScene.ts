@@ -70,14 +70,41 @@ export class JamScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.talkToken++;
       voice.stop();
+      this.boardLeft();
       this.run?.end({ completed: false });
     });
     this.time.delayedCall(0, () => void this.start(true));
   }
 
   private leave() {
+    this.boardLeft();
     this.run?.end({ completed: false });
     goHome(this);
+  }
+
+  /** Board positions seen on this board and how often (going round in circles = time to help). */
+  private visits = new Map<string, number>();
+  private repeated = 0;
+  private offered = false;
+  private boardOpen = false;
+
+  /**
+   * Every board gets an outcome, also one that was left (plan A06): the old log
+   * only had the solved ones, so the report showed 100 %.
+   */
+  private boardLeft() {
+    if (!this.boardOpen || !this.puzzle) return;
+    this.boardOpen = false;
+    const item = `jam.${this.level}`;
+    const data = { item, moves: this.moves, min: this.puzzle.min, hints: this.hints, repeatedStates: this.repeated };
+    if (this.moves > 0) {
+      this.run?.answer({ item, correct: false, ms: Date.now() - this.t0, level: this.level, skill: 'planning', outcome: 'left', moves: this.moves, min: this.puzzle.min, hints: this.hints });
+      this.run?.event('task.end', { ...data, status: 'left_after_attempt' });
+    } else this.run?.event('task.end', { ...data, status: 'left_before_answer' });
+  }
+
+  private stateKey() {
+    return this.boats.map((b) => `${b.x},${b.y}`).join(';');
   }
 
   private async talk(...lines: Utterance[]): Promise<boolean> {
@@ -137,6 +164,10 @@ export class JamScene extends Phaser.Scene {
     this.boats.forEach((b, i) => this.sprites.push(this.boatSprite(b, i)));
     this.updateMoves();
     this.t0 = Date.now();
+    this.visits = new Map([[this.stateKey(), 1]]);
+    this.repeated = 0;
+    this.offered = false;
+    this.boardOpen = true;
     this.run?.ask(`jam.${this.level}`, { min: this.puzzle.min, boats: this.boats.length });
     const firstTime = first && !localStorage.getItem(KEY);
     await this.talk(phrase(first ? (firstTime ? 'rumb.jam.hello' : 'rumb.jam.back') : 'rumb.jam.again'));
@@ -225,6 +256,16 @@ export class JamScene extends Phaser.Scene {
       voice.say(english(dirWord(b, delta)));
       beep(this, [520, 660], 0.06);
       this.run?.event('move', { boat: i, delta, moves: this.moves });
+      const k = this.stateKey();
+      const n = (this.visits.get(k) ?? 0) + 1;
+      this.visits.set(k, n);
+      if (n > 1) this.repeated++;
+      // back to the same position for the third time: offer help (show the boat that blocks)
+      if (n >= 3 && !this.offered && !solved(this.boats)) {
+        this.offered = true;
+        this.run?.event('hint.offer', { reason: 'loop', moves: this.moves });
+        this.time.delayedCall(300, () => this.sys.isActive() && !this.hintMark && this.hint());
+      }
     }
     const p = this.pos(this.boats[i]!);
     this.tweens.add({ targets: this.sprites[i], x: p.x, y: p.y, duration: 120 });
@@ -267,7 +308,10 @@ export class JamScene extends Phaser.Scene {
     const min = this.puzzle!.min;
     const s = stars(this.moves, min, this.hints);
     this.starsTotal += s;
-    this.run?.answer({ item: `jam.${this.level}`, correct: this.hints < 2, ms: Date.now() - this.t0, level: this.level, moves: this.moves, min, hints: this.hints, stars: s, skill: 'planning' });
+    // solved is solved; doing it in few moves is the medal (stars), help is its own mark (plan A06)
+    this.boardOpen = false;
+    this.run?.answer({ item: `jam.${this.level}`, correct: true, firstTry: this.hints === 0, ms: Date.now() - this.t0, level: this.level, moves: this.moves, min, hints: this.hints, stars: s, skill: 'planning', economical: this.moves <= min, repeatedStates: this.repeated });
+    this.run?.event('task.end', { item: `jam.${this.level}`, status: 'solved', outcome: this.hints ? 'assisted' : 'independent', moves: this.moves, min, hints: this.hints, repeatedStates: this.repeated });
     const yacht = this.sprites[0]!;
     beep(this, [523, 659, 784, 1046], 0.1);
     this.tweens.add({ targets: yacht, x: yacht.x + 3 * CELL, alpha: 0, duration: 900, ease: 'Sine.easeIn' });

@@ -5,7 +5,7 @@ import { button, FONT, H, W } from '../../scenes/ui';
 import type { Rng } from '../common/rng';
 import { goalLine, goalProgress, goalText, PLANES, planeLine } from '../flight/logic';
 import { runSwap } from './swap';
-import { CARS, carLine, MAX_NITRO, nextCar, nitroPrice, type Car, type Progress } from './logic';
+import { CAR_FINISHES, CARS, carLine, MAX_NITRO, nextCar, nitroPrice, type Car, type Progress } from './logic';
 import { pending, SLOTS } from './kit';
 import { vehicleKey } from './kitArt';
 import { runWorkshop } from './workshop';
@@ -85,7 +85,7 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
         const img = g(sc.add.image(x, y - 4, own ? vehicleKey(false, c.id, p) : `race-car-${c.id}`).setScale(0.38));
         if (!own) img.setTintFill(0x14213d).setAlpha(0.8);
         else kitPips(x + 86, y - 46, c.id, true, g);
-        g(sc.add.text(x, y + 52, own ? c.name : c === next ? 'следующая' : '?', { fontFamily: FONT, fontSize: '20px', color: c.id === p.car ? '#14213d' : '#ffffff' }).setOrigin(0.5));
+        g(sc.add.text(x, y + 52, own ? c.name : c === next ? `следующая ${p.toCar}/${CAR_FINISHES}` : '?', { fontFamily: FONT, fontSize: '20px', color: c.id === p.car ? '#14213d' : '#ffffff' }).setOrigin(0.5));
         ring.setInteractive({ useHandCursor: true }).on('pointerup', () => {
           if (!own) {
             void host.talk(host.ru('raccoon.race.garage'));

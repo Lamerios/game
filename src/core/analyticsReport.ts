@@ -247,7 +247,9 @@ export function buildReport(all: GameEvent[], opts: ReportOptions = {}): Report 
         }
         const hints = num(data.hints);
         if (hints) gs.hints += hints;
-        const once = `${e.run ?? e.app}|${ik}`;
+        // A presentation with a taskId counts once per presentation (plan A01): a word
+        // shown twice in a race is two tries; old logs without it, once per run.
+        const once = typeof data.taskId === 'string' ? `${e.run ?? e.app}|${ik}|${data.taskId}` : `${e.run ?? e.app}|${ik}`;
         if (!seen.has(once)) {
           seen.add(once);
           const ok = data.correct === true && data.firstTry !== false;

@@ -219,6 +219,37 @@ export const GAMES: GameEntry[] = [
     icon: { key: 'menu-feelings', svg: feelingsIcon() },
     isNew: true,
   },
+  {
+    id: 'radio',
+    scene: 'Radio',
+    title: 'Радиорубка',
+    subtitle: 'Гости говорят по-английски',
+    skills: ['english', 'attention', 'memory'],
+    color: 0x1d3557,
+    icon: { key: 'menu-radio', url: `${BASE}snake/radio.webp` },
+    isNew: true,
+  },
+  {
+    id: 'expedition',
+    scene: 'Expedition',
+    title: 'Маяк погас',
+    subtitle: 'История: радио, дорога, механизм',
+    skills: ['english', 'cause', 'logic'],
+    color: 0x14213d,
+    icon: { key: 'menu-expedition', url: `${BASE}snake/flashlight.webp` },
+    isNew: true,
+  },
+  {
+    // Opened from «Машина Болтика» (the «Опыты» button); hidden from the menu, still reachable by #lab.
+    id: 'lab',
+    scene: 'Lab',
+    title: 'Опыты Болтика',
+    subtitle: 'Рычаг, шестерни, блоки, гидравлика',
+    skills: ['cause', 'logic', 'english'],
+    color: 0xb5651d,
+    icon: { key: 'menu-machine', svg: MACHINE_ICON },
+    hidden: true,
+  },
 ];
 
 export const gameById = (id: string) => GAMES.find((g) => g.id === id);

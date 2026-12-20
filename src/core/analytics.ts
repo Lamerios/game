@@ -212,12 +212,32 @@ export class Analytics {
   }
 }
 
+// ---------- time the page was hidden (plan A02) ----------
+// A phone locked for 15 minutes in the middle of a question is not 15 minutes of
+// play: run lengths and answer times leave the hidden time out.
+let hiddenMs = 0;
+let hiddenSince: number | undefined;
+/** All the time the page has been hidden so far (ms). */
+export function hiddenTotal(now = Date.now()): number {
+  return hiddenMs + (hiddenSince !== undefined ? Math.max(0, now - hiddenSince) : 0);
+}
+/** The page went to the background (true) or came back (false). */
+export function setHidden(hidden: boolean, now = Date.now()) {
+  if (hidden && hiddenSince === undefined) hiddenSince = now;
+  else if (!hidden && hiddenSince !== undefined) {
+    hiddenMs += Math.max(0, now - hiddenSince);
+    hiddenSince = undefined;
+  }
+}
+
 class RunImpl implements Run {
   ended = false;
   private readonly started: number;
   private answers = 0;
   private right = 0;
   private lastAt: number;
+  private readonly hidden0: number;
+  private lastHidden: number;
   private seen = new Set<string>();
   private missed = new Set<string>();
   private tape: AnswerResult[] = [];
@@ -225,26 +245,33 @@ class RunImpl implements Run {
   constructor(private readonly a: Analytics, readonly game: string, readonly id: string) {
     this.started = Date.now();
     this.lastAt = this.started;
+    this.hidden0 = hiddenTotal(this.started);
+    this.lastHidden = this.hidden0;
   }
 
   ask(item: string, data?: EventData) {
     if (this.ended) return;
     this.lastAt = Date.now();
+    this.lastHidden = hiddenTotal(this.lastAt);
     this.a.log(this.game, 'ask', { item, ...data }, this.id);
   }
 
   answer(x: AnswerData) {
     if (this.ended) return;
     const now = Date.now();
-    const firstTry = x.firstTry ?? (x.correct && !this.missed.has(x.item));
-    if (!x.correct) this.missed.add(x.item);
+    // One presentation = one taskId when the game gives it (plan A01): the same
+    // word shown again later is a new try, not a second answer to the first one.
+    const key = typeof x.taskId === 'string' ? x.taskId : x.item;
+    const firstTry = x.firstTry ?? (x.correct && !this.missed.has(key));
+    if (!x.correct) this.missed.add(key);
     this.seen.add(x.item);
     this.answers++;
     if (x.correct) this.right++;
-    const ms = x.ms ?? now - this.lastAt;
+    const ms = x.ms ?? Math.max(0, now - this.lastAt - (hiddenTotal(now) - this.lastHidden));
     this.tape.push({ correct: x.correct, firstTry, ms });
     this.a.log(this.game, 'answer', { ...x, firstTry, ms }, this.id);
     this.lastAt = now;
+    this.lastHidden = hiddenTotal(now);
   }
 
   results(): readonly AnswerResult[] {
@@ -256,13 +283,21 @@ class RunImpl implements Run {
     this.a.log(this.game, type, data, this.id);
   }
 
+  /** durationMs = time on screen (hidden time left out); wallMs only when they differ. */
+  private times(): { durationMs: number; wallMs?: number } {
+    const now = Date.now();
+    const wall = now - this.started;
+    const hidden = hiddenTotal(now) - this.hidden0;
+    return hidden > 1000 ? { durationMs: Math.max(0, wall - hidden), wallMs: wall } : { durationMs: wall };
+  }
+
   end(result: RunEnd = {}) {
     if (this.ended) return;
     this.ended = true;
     this.a.log(
       this.game,
       'run.end',
-      { completed: true, answers: this.answers, correct: this.right, items: this.seen.size, durationMs: Date.now() - this.started, ...result },
+      { completed: true, answers: this.answers, correct: this.right, items: this.seen.size, ...this.times(), ...result },
       this.id,
     );
     this.a.closed(this);
@@ -293,6 +328,7 @@ export function startAppTracking(build: string) {
   });
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
+    setHidden(document.hidden);
     if (document.hidden) {
       hiddenAt = Date.now();
       analytics.log('app', 'app.hidden');
