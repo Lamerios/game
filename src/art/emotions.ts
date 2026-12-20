@@ -380,9 +380,19 @@ function prop(p: Prop, a: Anchor): string {
 const FLUSH: Record<Flush, string> = { red: '#ff4d4d', blue: '#4cc9f0', green: '#80c35a', pink: '#ff8fa3' };
 
 /** One portrait, 240×240, transparent background. */
-export function faceSvg(char: FaceChar, face: Face): string {
+const PORTRAIT_ANCHORS: Record<FaceChar, Partial<Anchor>> = {
+  kettle: { cx: 133, ey: 151, ex: 30, my: 188, top: 34 },
+  raccoon: { cx: 122, ey: 147, ex: 39, my: 199, mw: 17, top: 50, halo: '#ffe9c7' },
+  blot: { ey: 136, ex: 31, my: 169, mw: 20, top: 29 },
+  walrus: { ey: 112, ex: 31, top: 45 },
+  strelka: { ey: 126, ex: 31, my: 162, halo: '#a5faff', lid: '#193753', top: 28 },
+  general: { ey: 139, ex: 30, er: 15, my: 182, top: 28 },
+};
+
+export function faceSvg(char: FaceChar, face: Face, portrait?: string): string {
   const h = HEADS[char];
-  const a = h.anchor;
+  const a = portrait ? { ...h.anchor, ...PORTRAIT_ANCHORS[char] } : h.anchor;
+  const base = portrait ? `<image width="240" height="240" href="${portrait}"/>` : h.back;
   const look = LOOKS[face];
   const id = `fl-${char}-${face}`;
   const flush = look.flush
@@ -397,7 +407,9 @@ export function faceSvg(char: FaceChar, face: Face): string {
   // The walrus mouth sits under its moustache, so it is drawn before the front layer.
   const body = `${before.map((p) => prop(p, a)).join('')}
     <g transform="rotate(${look.tilt ?? 0} 120 140)">
-      ${h.back}${flush}${faceParts}${mouth(a.cx, a.my, a.mw, look.mouth)}${h.front ?? ''}
+      ${base}${flush}${faceParts}${portrait && char === 'strelka'
+        ? mouth(a.cx, a.my, a.mw, look.mouth).replaceAll(OL, '#70efff')
+        : mouth(a.cx, a.my, a.mw, look.mouth)}${h.front ?? ''}
     </g>
     ${after.map((p) => prop(p, a)).join('')}`;
   return svg(240, 240, body);

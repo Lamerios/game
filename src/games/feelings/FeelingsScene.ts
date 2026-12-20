@@ -1,3 +1,4 @@
+import { portraitBase } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { EMOTIONS, FACE_CHARS, faceSvg, type Emotion, type Face, type FaceChar } from '../../art/emotions';
@@ -6,7 +7,7 @@ import { voice } from '../../core/audio';
 import { english, ENGLISH, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { readWordLog, planWords, recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { beep, bell } from '../common/beep';
 import { goHome } from '../common/home';
 import { showProgress } from '../common/progressUi';
@@ -58,10 +59,11 @@ export class FeelingsScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Собираем команду');
     for (const c of FACE_CHARS) {
       for (const f of ['calm', ...EMOTIONS] as Face[]) {
         const key = faceKey(c, f);
-        if (!this.textures.exists(key)) this.load.svg(key, toUri(faceSvg(c, f)), { width: 240, height: 240 });
+        if (!this.textures.exists(key)) this.load.svg(key, toUri(faceSvg(c, f, portraitBase(this, c))), { width: 240, height: 240 });
       }
     }
   }

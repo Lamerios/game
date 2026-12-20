@@ -1,3 +1,4 @@
+import { queuePicture } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -6,7 +7,7 @@ import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
 import { english, phrase, type Utterance } from '../../core/phrases';
 import { recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
 import {
@@ -39,6 +40,11 @@ export class ShipyardScene extends Phaser.Scene {
     super('Shipyard');
   }
 
+  preload() {
+    loadingHint(this, 'Открываем верфь');
+    queuePicture(this, 'slipway');
+  }
+
   create() {
     this.rng = mulberry32(Date.now() & 0xffffffff);
     try {
@@ -69,13 +75,16 @@ export class ShipyardScene extends Phaser.Scene {
 
   private drawYard() {
     const g = this.add.graphics();
-    if (!richBackdrop(this, 'art-lagoon', W, H)) {
+    const pier = richBackdrop(this, 'illustration-slipway', W, H);
+    if (!pier && !richBackdrop(this, 'art-lagoon', W, H)) {
       g.fillGradientStyle(0x8ecae6, 0x8ecae6, 0xcaf0f8, 0xcaf0f8).fillRect(0, 0, W, 470);
       g.fillStyle(0x219ebc).fillRect(0, 470, W, 250);
     }
     // Wooden slipway planks.
+    if (!pier) {
     for (let x = 0; x < W; x += 90) g.fillStyle(x % 180 ? 0xb5651d : 0xa5683a).fillRect(x, 560, 90, 160);
     g.lineStyle(3, 0x7a4a24).lineBetween(0, 560, W, 560);
+    }
     this.add.image(100, 470, 'char-raccoon').setDisplaySize(170, 170);
     this.add.text(40, 40, `Верфь · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', stroke: '#0b2233', strokeThickness: 6 }).setOrigin(0, 0.5);
   }

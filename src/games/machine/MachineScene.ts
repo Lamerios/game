@@ -1,10 +1,11 @@
+import { queuePicture } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
 import { english, phrase, type PhraseId, type Utterance } from '../../core/phrases';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { beep, bell } from '../common/beep';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
@@ -36,6 +37,11 @@ export class MachineScene extends Phaser.Scene {
     super('Machine');
   }
 
+  preload() {
+    loadingHint(this, 'Готовим мастерскую');
+    queuePicture(this, 'mechanics');
+  }
+
   create() {
     this.rng = mulberry32(Date.now() & 0xffffffff);
     let saved: { level?: number; flipper?: boolean } = {};
@@ -51,7 +57,7 @@ export class MachineScene extends Phaser.Scene {
     this.right = 0;
     this.total = 0;
     const g = this.add.graphics();
-    if (!richBackdrop(this, 'art-workshop', W, H)) g.fillGradientStyle(0xf4e1b5, 0xf4e1b5, 0xe9c46a, 0xe9c46a).fillRect(0, 0, W, H);
+    if (!richBackdrop(this, 'illustration-mechanics', W, H)) g.fillGradientStyle(0xf4e1b5, 0xf4e1b5, 0xe9c46a, 0xe9c46a).fillRect(0, 0, W, H);
     this.add.image(1110, 560, 'char-raccoon').setDisplaySize(200, 200);
     this.add.text(40, 40, `Машина Болтика · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', stroke: '#3d2b1f', strokeThickness: 6 }).setOrigin(0, 0.5);
     button(this, 1190, 40, 'Домой', () => this.leave(), { w: 160, h: 64, color: 0x6c757d });
@@ -175,7 +181,9 @@ export class MachineScene extends Phaser.Scene {
       const cup = this.keep(this.add.rectangle(fx, this.cupY, s * 0.78, 64, CUP_PAINT[color]).setStrokeStyle(5, 0x2b2d42));
       cup.setData('cup', c);
       if (c === bellCup) {
-        const b = this.keep(this.add.text(fx, this.cupY + 2, '🔔', { fontSize: '40px' }).setOrigin(0.5));
+        const b = this.textures.exists('art-bell')
+          ? this.keep(this.add.image(fx, this.cupY + 2, 'art-bell').setDisplaySize(48, 48))
+          : this.keep(this.add.text(fx, this.cupY + 2, '🔔', { fontSize: '40px' }).setOrigin(0.5));
         this.tweens.add({ targets: b, angle: 12, yoyo: true, repeat: -1, duration: 300 });
       }
     }

@@ -164,6 +164,11 @@ export class AnchorScene extends Phaser.Scene {
     await new Promise((r) => this.tweens.add({ targets: this.ship, x: cx, duration: 600, ease: 'Sine.easeInOut', onComplete: r }));
     const chain = this.add.graphics().setDepth(3);
     chain.lineStyle(4, 0x3d2b1f).lineBetween(cx, LINE_Y - 20, cx, LINE_Y + 150);
+    if (this.textures.exists('obj-anchor')) {
+      const hook = this.add.image(cx, LINE_Y + 166, 'obj-anchor').setDisplaySize(78, 78).setDepth(3);
+      this.marks.push(chain, hook);
+      return;
+    }
     const anchor = this.add.graphics({ x: cx, y: LINE_Y + 175 }).setDepth(3);
     anchor.lineStyle(7, 0x3d2b1f).strokeCircle(0, -34, 9).lineBetween(0, -25, 0, 22).lineBetween(-16, -12, 16, -12);
     anchor.beginPath().arc(0, 0, 24, 0.2, Math.PI - 0.2).strokePath();

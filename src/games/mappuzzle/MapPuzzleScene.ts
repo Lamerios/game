@@ -1,3 +1,4 @@
+import { queuePicture } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -7,7 +8,7 @@ import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
 import { english, phrase, type Utterance } from '../../core/phrases';
 import { recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
 import { COMPASS, dirLine, endOf, LEVELS, MAX_LEVEL, planPieces, planRoute, STEP, type Compass, type Piece, type Route } from './logic';
@@ -51,7 +52,13 @@ export class MapPuzzleScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Разворачиваем карту');
+    queuePicture(this, 'parchment');
     if (!this.textures.exists('treasure-map')) this.load.svg('treasure-map', toUri(MAP_SVG));
+  }
+
+  private mapTexture() {
+    return this.textures.exists('illustration-parchment') ? 'illustration-parchment' : 'treasure-map';
   }
 
   create() {
@@ -102,7 +109,7 @@ export class MapPuzzleScene extends Phaser.Scene {
   }
 
   private makeFrames() {
-    const tex = this.textures.get('treasure-map');
+    const tex = this.textures.get(this.mapTexture());
     const { cols, rows } = this.spec;
     const pw = MAP / cols;
     const ph = MAP / rows;
@@ -135,7 +142,7 @@ export class MapPuzzleScene extends Phaser.Scene {
     this.pieces.forEach((p, k) => {
       const x = 760 + (k % 3) * 160 + (this.rng() - 0.5) * 20;
       const y = 170 + Math.floor(k / 3) * 170 + (this.rng() - 0.5) * 20;
-      const img = this.add.image(x, y, 'treasure-map', `p${cols}x${rows}-${p.index}`).setScale(scale * 0.75).setAngle(p.turns * 90);
+      const img = this.add.image(x, y, this.mapTexture(), `p${cols}x${rows}-${p.index}`).setScale(scale * 0.75).setAngle(p.turns * 90);
       img.setData({ piece: p, home: { x, y }, turns: p.turns, scale: scale * 0.75 });
       img.setInteractive({ useHandCursor: true, draggable: true });
       let moved = false;
