@@ -11,15 +11,15 @@ import { int, pick, shuffle, type Rng } from '../common/rng';
  * mechanicStage.ts.
  */
 
-export type MechKind = 'gears' | 'seesaw' | 'ramp' | 'float' | 'magnet' | 'wrench' | 'wheels' | 'pulley';
+export type MechKind = 'gears' | 'seesaw' | 'ramp' | 'float' | 'magnet' | 'wrench' | 'wheels' | 'pulley' | 'liquid';
 
-export const KINDS: readonly MechKind[] = ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'wheels', 'pulley'];
+export const KINDS: readonly MechKind[] = ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'wheels', 'pulley', 'liquid'];
 
 /** Which puzzles exist on each level (1 easy … 3 hard). */
 export const KINDS_AT: Record<number, readonly MechKind[]> = {
   1: KINDS,
-  2: ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'wheels'],
-  3: ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench'],
+  2: ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'wheels', 'liquid'],
+  3: ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'liquid'],
 };
 
 export const MAX_LEVEL = 3;
@@ -48,7 +48,22 @@ export type Setup =
   | { kind: 'magnet'; items: Item[]; ask: 'pull' | 'not' }
   | { kind: 'wrench'; mode: 'length' | 'hand'; lengths: number[] }
   | { kind: 'wheels'; shapes: ('circle' | 'square' | 'triangle')[] }
-  | { kind: 'pulley' };
+  | { kind: 'pulley' }
+  | { kind: 'liquid'; mode: LiquidMode };
+
+/**
+ * Liquids (Nikita, 2026-12-20): conserve — the same water in a tall glass and a wide bowl
+ * (Piaget's conservation task, right for 6–7); vessels — water in a teapot spout stands
+ * level with the pot; oil — oil goes up on water; holes — the lowest hole squirts farthest.
+ */
+export type LiquidMode = 'conserve' | 'vessels' | 'oil' | 'holes';
+export const LIQUID_OPTS: Record<LiquidMode, readonly string[]> = {
+  conserve: ['tall', 'same', 'wide'],
+  vessels: ['low', 'same', 'high'],
+  oil: ['top', 'mix', 'bottom'],
+  holes: ['high', 'mid', 'low'],
+};
+export const LIQUID_ANSWER: Record<LiquidMode, string> = { conserve: 'same', vessels: 'same', oil: 'top', holes: 'low' };
 
 /** What a card shows. */
 export type Opt =
@@ -59,7 +74,8 @@ export type Opt =
   | { t: 'wrench'; len: number }
   | { t: 'hand'; at: 'near' | 'end' }
   | { t: 'shape'; shape: 'circle' | 'square' | 'triangle' }
-  | { t: 'bucket'; dir: 'up' | 'down' };
+  | { t: 'bucket'; dir: 'up' | 'down' }
+  | { t: 'liq'; mode: LiquidMode; v: string };
 
 export interface Puzzle {
   kind: MechKind;
@@ -187,6 +203,11 @@ export function makePuzzle(kind: MechKind, level: number, rng: Rng): Puzzle {
       const others = shuffle(rng, ['square', 'triangle'] as const).slice(0, L === 1 ? 1 : 2);
       const shapes = shuffle(rng, ['circle', ...others] as ('circle' | 'square' | 'triangle')[]);
       return { kind, level: L, setup: { kind, shapes }, options: shapes.map((shape) => ({ t: 'shape', shape })), answer: shapes.indexOf('circle'), q: `${P}wheels.q`, why: `${P}wheels.why`, en: 'wheel' };
+    }
+    case 'liquid': {
+      const mode: LiquidMode = L === 1 ? 'conserve' : L === 2 ? pick(rng, ['conserve', 'vessels', 'oil'] as const) : pick(rng, ['vessels', 'oil', 'holes'] as const);
+      const options: Opt[] = LIQUID_OPTS[mode].map((v) => ({ t: 'liq', mode, v }));
+      return { kind, level: L, setup: { kind, mode }, ...fixed(options, (o) => o.t === 'liq' && o.v === LIQUID_ANSWER[mode]), q: `${P}liquid.q.${mode}`, why: `${P}liquid.why.${mode}`, en: mode === 'oil' ? 'oil' : 'water' };
     }
     case 'pulley': {
       const options: Opt[] = [{ t: 'bucket', dir: 'up' }, { t: 'bucket', dir: 'down' }];

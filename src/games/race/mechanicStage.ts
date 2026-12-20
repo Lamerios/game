@@ -402,6 +402,8 @@ function buildStage(sc: Phaser.Scene, st: Add, s: Setup): Stage {
         },
       };
     }
+    case 'liquid':
+      return liquidStage(sc, gfx, s.mode);
     case 'pulley': {
       const frame = gfx();
       frame.fillStyle(WOOD).fillRect(740, 190, 240, 18).lineStyle(3, INK).strokeRect(740, 190, 240, 18);
@@ -438,6 +440,175 @@ function buildStage(sc: Phaser.Scene, st: Add, s: Setup): Stage {
   }
 }
 
+const WATER = 0x48cae4;
+const OIL = 0xffd166;
+
+/** A glass, open at the top, bottom at y = 0, filled to `level` px. */
+function glass(g: G, x: number, w: number, h: number, level: number, color = WATER) {
+  if (level > 0) g.fillStyle(color, 0.9).fillRect(x - w / 2 + 3, -level, w - 6, level);
+  g.lineStyle(5, 0xffffff, 0.9).beginPath().moveTo(x - w / 2, -h).lineTo(x - w / 2, 0).lineTo(x + w / 2, 0).lineTo(x + w / 2, -h).strokePath();
+}
+
+/** Teapot: body x 0..160, spout on the right; water stands at `body` in the pot and `spout` in the spout (px from the bottom). */
+function teapot(g: G, body: number, spout: number) {
+  g.fillStyle(WATER, 0.9).fillRect(3, -body, 154, body);
+  g.lineStyle(14, WATER, 0.9);
+  if (spout > 0) g.lineBetween(178, -6, 178, -Math.min(spout, 150));
+  g.lineStyle(5, 0xffffff, 0.9).strokeRect(0, -150, 160, 150);
+  g.lineStyle(5, 0xffffff, 0.9).beginPath().moveTo(160, -12).lineTo(186, -12).lineTo(186, -170).strokePath();
+  g.beginPath().moveTo(160, -2).lineTo(170, -2).lineTo(170, -170).strokePath();
+  g.lineStyle(8, 0xffffff, 0.9).beginPath().arc(-6, -80, 40, Math.PI * 0.5, Math.PI * 1.5).strokePath();
+}
+
+function liquidStage(sc: Phaser.Scene, gfx: (x?: number, y?: number) => G, mode: 'conserve' | 'vessels' | 'oil' | 'holes'): Stage {
+  if (mode === 'conserve') {
+    // tall narrow glass on the left, wide bowl on the right, the same water
+    const g = gfx(0, 460);
+    glass(g, 700, 70, 220, 180);
+    glass(g, 1020, 260, 90, 48);
+    return {
+      observe: async () => {
+        // pour each into an identical glass: the levels come out equal
+        const o = { t: 0 };
+        await tween(sc, {
+          targets: o,
+          t: 1,
+          duration: 1800,
+          ease: 'Sine.easeInOut',
+          onUpdate: () => {
+            // first the tall glass and the bowl empty, then two same glasses fill up in their places
+            g.clear();
+            const a = Math.min(1, o.t * 2);
+            const c = Math.max(0, o.t * 2 - 1);
+            if (o.t < 0.5) {
+              glass(g, 700, 70, 220, 180 * (1 - a));
+              glass(g, 1020, 260, 90, 48 * (1 - a));
+            } else {
+              glass(g, 700, 110, 160, 114 * c);
+              glass(g, 1020, 110, 160, 114 * c);
+            }
+          },
+        });
+        g.lineStyle(4, 0x38b000).lineBetween(630, -114, 1090, -114);
+        await sleep(sc, 400);
+      },
+    };
+  }
+  if (mode === 'vessels') {
+    const g = gfx(740, 460);
+    teapot(g, 30, 30);
+    const jug = gfx(0, 0);
+    return {
+      observe: async () => {
+        const o = { t: 0 };
+        await tween(sc, {
+          targets: o,
+          t: 1,
+          duration: 2000,
+          onUpdate: () => {
+            const lv = 30 + 80 * o.t;
+            g.clear();
+            teapot(g, lv, lv);
+            jug.clear().lineStyle(10, WATER).lineBetween(780, 250, 780, 460 - lv);
+          },
+        });
+        jug.clear();
+        g.lineStyle(4, 0x38b000).lineBetween(-20, -110, 220, -110);
+        await sleep(sc, 400);
+      },
+    };
+  }
+  if (mode === 'oil') {
+    const g = gfx(0, 470);
+    glass(g, CX, 220, 240, 110);
+    const bottle = gfx(CX + 60, 210);
+    bottle.fillStyle(OIL).fillRoundedRect(-18, -40, 36, 60, 8).fillRect(-7, 20, 14, 18).lineStyle(3, INK).strokeRoundedRect(-18, -40, 36, 60, 8);
+    return {
+      observe: async () => {
+        // drops fall in, sink a little and come back up into a yellow layer on top
+        const drops = Array.from({ length: 6 }, (_, i) => gfx(CX - 60 + i * 24, 250).fillStyle(OIL).fillCircle(0, 0, 11));
+        await Promise.all(drops.map((d, i) => tween(sc, { targets: d, y: 420 - (i % 3) * 20, duration: 500 + i * 80, ease: 'Quad.easeIn' })));
+        await Promise.all(drops.map((d, i) => tween(sc, { targets: d, y: 350, duration: 700 + i * 60, ease: 'Sine.easeOut' })));
+        drops.forEach((d) => d.destroy());
+        g.fillStyle(OIL, 0.95).fillRect(CX - 107, -134, 214, 24);
+        await sleep(sc, 500);
+      },
+    };
+  }
+  // holes: a bottle with three holes; the lowest squirts farthest
+  const g = gfx(640, 470);
+  g.fillStyle(WATER, 0.85).fillRect(-57, -230, 114, 230);
+  g.lineStyle(5, 0xffffff, 0.9).strokeRect(-60, -240, 120, 240);
+  const hs = [190, 120, 50];
+  hs.forEach((h) => g.fillStyle(INK).fillCircle(60, -h, 7));
+  const jets = gfx(640, 470);
+  return {
+    observe: async () => {
+      const o = { t: 0 };
+      await tween(sc, {
+        targets: o,
+        t: 1,
+        duration: 1600,
+        onUpdate: () => {
+          jets.clear().lineStyle(8, WATER);
+          hs.forEach((h, i) => {
+            const reach = (80 + i * 150) * o.t; // deeper hole → stronger jet
+            jets.beginPath().moveTo(62, -h);
+            for (let k = 1; k <= 12; k++) {
+              const x = (reach * k) / 12;
+              const fall = h * (x / Math.max(1, 80 + i * 150)) ** 2;
+              jets.lineTo(62 + x, -h + fall);
+            }
+            jets.strokePath();
+          });
+        },
+      });
+      await sleep(sc, 500);
+    },
+  };
+}
+
+function liquidIcon(g: G, mode: 'conserve' | 'vessels' | 'oil' | 'holes', v: string) {
+  g.y += 45;
+  if (mode === 'conserve') {
+    if (v === 'same') {
+      g.lineStyle(10, 0x2a9d8f).lineBetween(-30, -60, 30, -60).lineBetween(-30, -36, 30, -36);
+      return;
+    }
+    const w = v === 'tall' ? 40 : 130;
+    const h = v === 'tall' ? 100 : 45;
+    const lv = v === 'tall' ? 80 : 26;
+    g.fillStyle(WATER).fillRect(-w / 2 + 3, -lv, w - 6, lv);
+    g.lineStyle(5, INK).beginPath().moveTo(-w / 2, -h).lineTo(-w / 2, 0).lineTo(w / 2, 0).lineTo(w / 2, -h).strokePath();
+    return;
+  }
+  if (mode === 'vessels') {
+    const spout = v === 'low' ? 18 : v === 'same' ? 55 : 92;
+    g.x -= 10;
+    g.fillStyle(WATER).fillRect(-60, -55, 80, 55);
+    g.lineStyle(16, WATER).lineBetween(44, -4, 44, -spout);
+    g.lineStyle(4, INK).strokeRect(-62, -95, 84, 95);
+    g.beginPath().moveTo(22, -8).lineTo(34, -8).lineTo(34, -104).strokePath();
+    g.beginPath().moveTo(22, 0).lineTo(54, 0).lineTo(54, -104).strokePath();
+    // the pot's water line carried over to the spout
+    for (let x = 22; x < 70; x += 10) g.lineStyle(2, RED).lineBetween(x, -55, x + 5, -55);
+    return;
+  }
+  if (mode === 'oil') {
+    g.fillStyle(WATER).fillRect(-42, -90, 84, 90);
+    if (v === 'top') g.fillStyle(OIL).fillRect(-42, -104, 84, 20);
+    else if (v === 'bottom') g.fillStyle(OIL).fillRect(-42, -20, 84, 20);
+    else for (let i = 0; i < 9; i++) g.fillStyle(OIL).fillCircle(-30 + (i % 3) * 30, -20 - Math.floor(i / 3) * 30, 8);
+    g.lineStyle(4, INK).beginPath().moveTo(-45, -112).lineTo(-45, 0).lineTo(45, 0).lineTo(45, -112).strokePath();
+    return;
+  }
+  const hs: Record<string, number> = { high: 85, mid: 55, low: 22 };
+  g.fillStyle(WATER).fillRect(-30, -100, 60, 100);
+  g.lineStyle(4, INK).strokeRect(-32, -104, 64, 104);
+  for (const k of Object.keys(hs)) g.fillStyle(k === v ? RED : INK).fillCircle(32, -hs[k]!, k === v ? 9 : 5);
+  g.lineStyle(6, WATER).lineBetween(40, -hs[v]!, 80, -hs[v]! + 10);
+}
+
 function straightArrowSide(g: G, x: number, y: number) {
   g.lineStyle(6, 0xffffff, 0.8).lineBetween(x, y, x + 40, y);
   g.fillStyle(0xffffff, 0.8).fillTriangle(x + 52, y, x + 38, y - 10, x + 38, y + 10);
@@ -470,6 +641,9 @@ function drawOpt(g: G, o: Opt) {
     }
     case 'shape':
       wheelShape(g, o.shape, 42);
+      break;
+    case 'liq':
+      liquidIcon(g, o.mode, o.v);
       break;
     case 'bucket':
       g.x -= 30;
@@ -598,5 +772,5 @@ async function one(host: Host, run: number, add: Add, pz: Puzzle, first: boolean
   return { ok, ms };
 }
 
-const EN_TEXT: Record<string, string> = { 'race.up': 'Up!', 'mech.floats': 'It floats!', 'mech.sinks': 'It sinks!' };
+const EN_TEXT: Record<string, string> = { water: 'water', oil: 'oil', 'race.up': 'Up!', 'mech.floats': 'It floats!', 'mech.sinks': 'It sinks!' };
 const englishText = (id: string) => EN_TEXT[id] ?? id;

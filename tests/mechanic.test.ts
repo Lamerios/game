@@ -9,6 +9,7 @@ import {
   IRON,
   KINDS,
   KINDS_AT,
+  LIQUID_ANSWER,
   makePuzzle,
   parseMech,
   recordStop,
@@ -58,6 +59,7 @@ describe('mechanic puzzles', () => {
       if (s.kind === 'wrench' && o.t === 'hand') expect(o.at).toBe('end');
       if (s.kind === 'wheels' && o.t === 'shape') expect(o.shape).toBe('circle');
       if (s.kind === 'ramp' && o.t === 'car') expect(o.lane).toBe(s.better);
+      if (s.kind === 'liquid' && o.t === 'liq') expect(o.v).toBe(LIQUID_ANSWER[s.mode]);
     }
   });
 
