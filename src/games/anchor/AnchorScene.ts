@@ -175,9 +175,9 @@ export class AnchorScene extends Phaser.Scene {
     // Then the truth: the right place with ticks to count by.
     const tx = this.xOf(t);
     const g = this.add.graphics().setDepth(5);
-    const step = this.max <= 40 ? 1 : 10;
+    const step = this.max <= 40 ? 1 : this.max <= 100 ? 10 : 100;
     for (let k = 0; k <= this.max; k += step) {
-      const ten = k % 10 === 0;
+      const ten = this.max > 100 ? k % 500 === 0 : k % 10 === 0;
       g.lineStyle(ten ? 4 : 2, 0x1b4965, ten ? 0.9 : 0.6).lineBetween(this.xOf(k), LINE_Y - (ten ? 18 : 10), this.xOf(k), LINE_Y + (ten ? 18 : 10));
     }
     g.fillStyle(0x2a9d8f).fillCircle(tx, LINE_Y, 16).lineStyle(4, 0xffffff).strokeCircle(tx, LINE_Y, 16);

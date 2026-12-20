@@ -18,7 +18,8 @@ export interface Scale {
 
 /**
  * The ladder: a longer line first comes with landmark ticks, then without them,
- * then with "which number is here?" rounds mixed in. 0–20 → 0–30 → 0–40 → 0–100.
+ * then with "which number is here?" rounds mixed in. 0–20 → 0–30 → 0–40 → 0–100
+ * by tens → any two-digit number → 0–1000 by hundreds, then by fifties.
  */
 export const LEVELS: Record<number, Scale> = {
   1: { max: 10, step: 1, landmarks: [], reverse: 0 },
@@ -30,8 +31,12 @@ export const LEVELS: Record<number, Scale> = {
   7: { max: 40, step: 1, landmarks: [], reverse: 2 },
   8: { max: 100, step: 10, landmarks: [50], reverse: 0 },
   9: { max: 100, step: 5, landmarks: [], reverse: 2 },
+  10: { max: 100, step: 1, landmarks: [50], reverse: 0 },
+  11: { max: 100, step: 1, landmarks: [], reverse: 2 },
+  12: { max: 1000, step: 100, landmarks: [500], reverse: 0 },
+  13: { max: 1000, step: 50, landmarks: [], reverse: 2 },
 };
-export const MAX_LEVEL = 9;
+export const MAX_LEVEL = 13;
 export const ROUNDS = 8;
 
 /** Levels saved before the 20/30/40 ladder (v1: 1 = 0–10, 2 = 0–20, 3 = 0–100 by 10, 4 = by 5). */
