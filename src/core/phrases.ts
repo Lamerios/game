@@ -35,6 +35,19 @@ const NUMBERS: Record<'nom' | 'gen', string[]> = content.numbers;
 const STRESS: Record<string, string> = content.stress;
 /** How a letter is named aloud ("Д" → "дэ"), for {x:letter} slots. */
 const LETTER_NAMES: Record<string, string> = content.letters;
+/**
+ * English dialogue lines (the radio room): id "dlg.<voice>.<slug>" → text.
+ * Kept apart from ENGLISH (the word planners never see them); voiced by
+ * Kokoro with the voice of the id's group, see englishVoiceOf.
+ */
+export const DIALOG_EN: Record<string, string> = (content.english as { dialog?: Record<string, string> }).dialog ?? {};
+/** Kokoro voice per clip-id prefix ("dlg.f" → "af_sky"); other English clips use ENGLISH_VOICE. */
+export const ENGLISH_VOICES: Record<string, string> = (content.english as { voices?: Record<string, string> }).voices ?? {};
+/** The Kokoro voice of an English clip id (without "en."). */
+export function englishVoiceOf(id: string): string | undefined {
+  const key = Object.keys(ENGLISH_VOICES).filter((p) => id === p || id.startsWith(`${p}.`)).sort((a, b) => b.length - a.length)[0];
+  return key ? ENGLISH_VOICES[key] : undefined;
+}
 /** Voice settings per speaker; a phrase id "rumb.…" is spoken by "rumb". */
 export const SPEAKERS: Record<string, { voice: string; emotion: string; speed: string; pitch: number }> = content.speakers;
 /** English words (Snake game): id → text for the en-US voice. Clips are `en.<id>`. */
@@ -164,7 +177,7 @@ export function join(...parts: Utterance[]): Utterance {
 
 /** An English word, spoken by the en-US voice (its own clip, never mixed with Russian). */
 export function english(id: string): Utterance {
-  const say = ENGLISH[id];
+  const say = ENGLISH[id] ?? DIALOG_EN[id];
   if (say === undefined) throw new Error(`Unknown English word ${id}`);
   return { show: say, segs: [{ id: `en.${id}`, show: say, say, voiced: true }], lang: ENGLISH_VOICE.lang };
 }
@@ -196,6 +209,7 @@ export function allClips(texts: Iterable<string>): Map<string, string> {
   NUMBERS.nom.forEach((_, n) => add(numberSeg(n, 'fem')));
   Object.keys(LETTER_NAMES).forEach((l) => add(letterSeg(l)));
   Object.keys(ENGLISH).forEach((w) => english(w).segs.forEach(add));
+  Object.keys(DIALOG_EN).forEach((w) => english(w).segs.forEach(add));
   for (const t of texts) add(textSeg(t));
   return out;
 }

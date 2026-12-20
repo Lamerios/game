@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFile
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allClips, ENGLISH_VOICE, SPEAKERS, speakerOf } from '../src/core/phrases';
+import { allClips, ENGLISH_VOICE, englishVoiceOf, SPEAKERS, speakerOf } from '../src/core/phrases';
 import { allNoteTexts } from '../src/games/note/generator';
 import { allPuzzleTexts } from '../src/games/puzzle/generator';
 import { SECRET_WORD } from '../src/story/script';
@@ -121,7 +121,10 @@ async function main() {
   const next: Record<string, string> = {};
   const todo: [string, string][] = [];
   const settingsFor = (id: string): VoiceSettings => {
-    if (id.startsWith('en.')) return { ...ENGLISH_VOICE, voice: [ENGLISH_VOICE.engine, ENGLISH_VOICE.voice, ENGLISH_VOICE.take].filter(Boolean).join(':') };
+    if (id.startsWith('en.')) {
+      const v = englishVoiceOf(id.slice(3)) ?? ENGLISH_VOICE.voice;
+      return { ...ENGLISH_VOICE, voice: [ENGLISH_VOICE.engine, v, ENGLISH_VOICE.take].filter(Boolean).join(':') };
+    }
     const sp = speakerOf(id);
     if (!sp) return settings;
     const { voice, emotion, speed } = SPEAKERS[sp]!;
@@ -158,15 +161,20 @@ async function main() {
     writeFileSync(MANIFEST, `${JSON.stringify({ voice: settings, clips: sorted }, null, 1)}\n`);
   };
   let n = 0;
-  if (enTodo.length) {
+  // One Kokoro job per voice: the radio dialogues have their own voices (english.voices).
+  const byVoice = new Map<string, [string, string][]>();
+  for (const t of enTodo) {
+    const v = englishVoiceOf(t[0].slice(3)) ?? ENGLISH_VOICE.voice;
+    byVoice.set(v, [...(byVoice.get(v) ?? []), t]);
+  }
+  for (const [voice, list] of byVoice) {
     const jobs = join(tmpdir(), `kokoro-${process.pid}.json`);
-    const { voice, speed } = ENGLISH_VOICE;
-    writeFileSync(jobs, JSON.stringify({ voice, speed: Number(speed), clips: enTodo.map(([id, text]) => ({ text, out: join(OUT, `${id}.mp3`) })) }));
+    writeFileSync(jobs, JSON.stringify({ voice, speed: Number(ENGLISH_VOICE.speed), clips: list.map(([id, text]) => ({ text, out: join(OUT, `${id}.mp3`) })) }));
     const py = process.env.KOKORO_PYTHON || 'python3';
     const r = spawnSync(py, [join(ROOT, 'tools', 'kokoro_tts.py'), jobs], { stdio: 'inherit' });
     unlinkSync(jobs);
     if (r.status !== 0) throw new Error(`Kokoro failed (${py} tools/kokoro_tts.py, exit ${r.status ?? r.error?.message}).`);
-    for (const [id] of enTodo) done[id] = next[id]!;
+    for (const [id] of list) done[id] = next[id]!;
     save();
   }
   await pool(skTodo, CONCURRENCY, async ([id, text]) => {

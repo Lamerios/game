@@ -50,6 +50,7 @@ export const SLOTS: Record<string, Slot> = {
   castle: { x: 440, y: 560, size: 118, floor: 616 },
   ball: { x: 536, y: 628, size: 72, floor: 662 },
   drum: { x: 760, y: 590, size: 94, floor: 636 },
+  radio: { x: 646, y: 604, size: 86, floor: 640 },
   // The bunk on the right.
   teddy: { x: 1186, y: 470, size: 94, floor: 512 },
   guitar: { x: 960, y: 560, size: 136, angle: -16, floor: 632 },

@@ -80,6 +80,7 @@ export const CATALOG: readonly Item[] = [
   item('cabin', 'kite', 48, 'воздушный змей', 'flight'),
   item('cabin', 'drum', 50, 'барабан', 'race'),
   item('cabin', 'guitar', 55, 'гитара', 'snake'),
+  item('cabin', 'radio', 60, 'радиоприёмник', 'radio'),
   item('cabin', 'camera', 60, 'фотоаппарат', 'crew'),
   item('cabin', 'compass', 65, 'компас', 'mappuzzle'),
   item('cabin', 'robot', 70, 'робот', 'shipyard'),

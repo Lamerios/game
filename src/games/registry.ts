@@ -219,6 +219,16 @@ export const GAMES: GameEntry[] = [
     icon: { key: 'menu-feelings', svg: feelingsIcon() },
     isNew: true,
   },
+  {
+    id: 'radio',
+    scene: 'Radio',
+    title: 'Радиорубка',
+    subtitle: 'Гости говорят по-английски',
+    skills: ['english', 'attention', 'memory'],
+    color: 0x1d3557,
+    icon: { key: 'menu-radio', url: `${BASE}snake/radio.webp` },
+    isNew: true,
+  },
 ];
 
 export const gameById = (id: string) => GAMES.find((g) => g.id === id);
