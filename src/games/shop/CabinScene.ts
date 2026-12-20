@@ -5,7 +5,7 @@ import { totalStars } from '../../core/menuProgress';
 import { english, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { balanceOf, boostOf, CATALOG, levelOf, loadShop, MAX_THING_LEVEL, offerOf, type Item, type ShopSave } from '../../core/shop';
 import { loadMenuProgress } from '../../scenes/MenuScene';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { gameById } from '../registry';
 import { beep, bell } from '../common/beep';
 import { goHome, RETURN_TO } from '../common/home';
@@ -76,6 +76,7 @@ export class CabinScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Открываем каюту');
     if (!this.textures.exists('cabin-bg')) this.load.svg('cabin-bg', toUri(CABIN_BG), { width: W, height: H });
     if (!this.textures.exists('cabin-lamp')) this.load.svg('cabin-lamp', toUri(LAMP), { scale: 2 });
     if (!this.textures.exists('cabin-perch')) this.load.svg('cabin-perch', toUri(PERCH), { scale: 2 });
