@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
-import { recordWord } from '../../core/wordLog';
+import { dueWords, recordWord } from '../../core/wordLog';
 import { levelLog, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { numberTier, recordNumber } from '../../core/numberTier';
 import { english, ENGLISH, phrase, type PhraseId, type Utterance } from '../../core/phrases';
@@ -23,7 +23,7 @@ import { runWorkshop } from './workshop';
 import { runPitStop } from './pitstop';
 import {
   BOOST_AFTER, boosterTask, boostSteps, carById, carLine, CARS, CAR_TRACKS, CRASHES_TO_PIT, FLAWLESS_BONUS, isFlawless, landingOptions, LINE_MAX, freshProgress, parseProgress, planRace, PRAISE_LINES,
-  isPractice, levelRules, levelStats, recordRace, ROWS_PER_RACE, withLevel, starsFor, unlocked, type BoostTask, type Card, type Progress, type Row, type Track,
+  CAR_FINISHES, isPractice, levelRules, levelStats, poolOf, recordRace, repairAt, repairRow, REPAIRS_PER_RACE, ROWS_PER_RACE, withLevel, starsFor, unlocked, type BoostTask, type Card, type Progress, type Row, type Track,
 } from './logic';
 
 const STORE_KEY = 'race-progress';
@@ -180,6 +180,10 @@ export class RaceScene extends Phaser.Scene {
   private coneTold = false;
   private hits: string[] = [];
   private missed: string[] = [];
+  /** Wrong words waiting for their repair row: after row `at`, for the miss on row `row`. */
+  private repairs: { word: string; at: number; row: number }[] = [];
+  private repairsUsed = 0;
+  private repaired = 0;
   private cue?: Utterance;
   private cueRepeated = false;
   private pendingRow?: { s: number; row: Row; done: (r: RowResult) => void };
@@ -679,7 +683,7 @@ export class RaceScene extends Phaser.Scene {
     this.trackIdx = idx;
     this.track = this.tracks[idx]!;
     this.pal = PALETTES[this.track.time];
-    this.rows = planRace(this.track, this.rng, this.progress.misses, this.progress.seen);
+    this.rows = planRace(this.track, this.rng, this.progress.misses, this.progress.seen, dueWords(Date.now(), poolOf(this.track.pool).map((w) => w.id)));
     this.plane = this.track.vehicle === 'plane';
     this.tele = startRun(this.gameId, { track: idx, car: this.sky ? this.progress.plane : this.progress.car, lanes: this.track.lanes, rows: this.rows.length, vehicle: this.track.vehicle });
     this.pos = 0;
@@ -700,6 +704,8 @@ export class RaceScene extends Phaser.Scene {
     this.coneTold = false;
     this.hits = [];
     this.missed = [];
+    this.repairs = [];
+    this.repairsUsed = this.repaired = 0;
     this.spin = 0;
     this.gas = this.brake = false;
     this.alt = 0;
@@ -1151,23 +1157,8 @@ export class RaceScene extends Phaser.Scene {
       if (!(await this.wait(400, run))) return;
       if (!(await this.talk(this.cue))) return;
       this.tele?.ask(row.target, { row: i });
-      let res: RowResult;
-      for (;;) {
-        res = await new Promise<RowResult>((done) => {
-          const s = this.pos + Z_SPAWN;
-          for (const c of row.cards) {
-            if (this.plane) this.addThing({ s, x: this.laneX(c.lane), y: this.altY(c.h), w: AIR_W, kind: 'board', obj: this.makeBoard(c.word, c.lane, true), baseW: 240, lane: c.lane, h: c.h, word: c.word });
-            else this.addThing({ s, x: this.laneX(c.lane), w: 0.82, kind: 'board', obj: this.makeBoard(c.word, c.lane), baseW: 240, lane: c.lane, h: 0, word: c.word });
-          }
-          this.pendingRow = { s, row, done };
-        });
-        if (!ok()) return;
-        // the plane flew past every card: the same word comes again, cards in new places
-        if (res.ok || res.word) break;
-        this.tele?.event('pass', { row: i });
-        if (!(await this.talk(this.ru('raccoon.race.pass'), this.cue))) return;
-        row.cards = reshuffle(row.cards, this.track, this.rng);
-      }
+      const res = await this.askRow(row, i, run);
+      if (!res || !ok()) return;
       this.results[i] = res.ok;
       this.tele?.answer({ item: row.target, correct: res.ok, chosen: res.ok ? undefined : res.word, row: i, speed: Math.round(this.speed * 10) / 10 });
       this.dots[i]?.setFillStyle(res.ok ? 0x38b000 : 0xe63946, 1).setStrokeStyle(3, 0xffffff);
@@ -1181,6 +1172,12 @@ export class RaceScene extends Phaser.Scene {
         this.missed.push(row.target);
         recordWord(row.target, false, this.gameId);
         if (!(await this.review(row.target, res.word, run))) return;
+        // the word comes back a few rows later among other boards: a chance to fix it
+        if (this.repairsUsed < REPAIRS_PER_RACE) {
+          this.repairsUsed++;
+          this.repairs.push({ word: row.target, at: repairAt(i, this.rows.length), row: i });
+          this.tele?.event('repair.offer', { item: row.target, row: i });
+        }
       }
       if (this.coneHit && !this.coneTold) {
         this.coneTold = true;
@@ -1192,6 +1189,7 @@ export class RaceScene extends Phaser.Scene {
         if (!(await this.talk(this.ru('raccoon.race.warn')))) return;
       }
       this.cue = undefined;
+      for (const r of this.repairs.filter((x) => x.at === i)) if (!(await this.repairRun(r, run))) return;
       if (BOOST_AFTER.includes(i) && i < this.rows.length - 1 && !(await this.booster(i, run))) return;
     }
     // finish line
@@ -1202,6 +1200,62 @@ export class RaceScene extends Phaser.Scene {
     this.beep([523, 659, 784, 1046], 0.14);
     this.driving = false;
     this.showResults();
+  }
+
+  /**
+   * Shows one row of boards and waits for the car (plane) to pick one. A plane
+   * that flew past every card gets the same word again, cards in new places.
+   * undefined = the run was left.
+   */
+  private async askRow(row: Row, i: number, run: number): Promise<RowResult | undefined> {
+    for (;;) {
+      const res = await new Promise<RowResult>((done) => {
+        const s = this.pos + Z_SPAWN;
+        for (const c of row.cards) {
+          if (this.plane) this.addThing({ s, x: this.laneX(c.lane), y: this.altY(c.h), w: AIR_W, kind: 'board', obj: this.makeBoard(c.word, c.lane, true), baseW: 240, lane: c.lane, h: c.h, word: c.word });
+          else this.addThing({ s, x: this.laneX(c.lane), w: 0.82, kind: 'board', obj: this.makeBoard(c.word, c.lane), baseW: 240, lane: c.lane, h: 0, word: c.word });
+        }
+        this.pendingRow = { s, row, done };
+      });
+      if (run !== this.run || !this.sys.isActive()) return undefined;
+      if (res.ok || res.word) return res;
+      this.tele?.event('pass', { row: i });
+      if (!(await this.talk(this.ru('raccoon.race.pass'), ...(this.cue ? [this.cue] : [])))) return undefined;
+      row.cards = reshuffle(row.cards, this.track, this.rng);
+    }
+  }
+
+  /**
+   * The repair row (plan A03): a word missed a few rows ago, once more among
+   * new boards. Right = the red dot turns orange and a short burst of speed.
+   * It never rewrites the first answer: no stars, no coins, no word-log credit
+   * (a quick fix is not a long-term recall); wrong = just the word once more.
+   */
+  private async repairRun(r: { word: string; row: number }, run: number): Promise<boolean> {
+    const row = repairRow(this.track, r.word, this.rng, this.rows[r.row]?.cards.map((c) => c.word));
+    this.cue = english(r.word);
+    this.cueRepeated = false;
+    if (!(await this.wait(300, run))) return false;
+    if (!(await this.talk(this.ru('raccoon.race.repair'), this.cue))) return false;
+    this.tele?.ask(r.word, { row: r.row, repair: true });
+    const res = await this.askRow(row, r.row, run);
+    if (!res) return false;
+    this.tele?.answer({ item: r.word, correct: res.ok, chosen: res.ok ? undefined : res.word, row: r.row, repair: true });
+    this.tele?.event('repair.result', { item: r.word, row: r.row, ok: res.ok });
+    this.cue = undefined;
+    if (!res.ok) {
+      while (this.coast > 0.05 && run === this.run) if (!(await this.wait(50, run))) return false;
+      this.driving = true;
+      this.speed = this.track.minSpeed;
+      return this.talk(this.ru('raccoon.race.repair.later'), english(r.word));
+    }
+    this.repaired++;
+    this.dots[r.row]?.setFillStyle(0xf4a261, 1);
+    this.speed = this.track.maxSpeed;
+    const t = this.keep(this.add.text(W / 2, 380, 'Починили!', { fontFamily: FONT, fontSize: '72px', color: '#ffd166', fontStyle: 'bold', stroke: '#14213d', strokeThickness: 10 }).setOrigin(0.5).setDepth(3050));
+    this.tweens.add({ targets: t, scale: { from: 0.5, to: 1.1 }, alpha: { from: 1, to: 0 }, y: 320, duration: 1100, onComplete: () => t.destroy() });
+    this.beep([523, 784, 1046], 0.1);
+    return this.talk(english(r.word), this.ru('raccoon.race.repair.done'));
   }
 
   /**
@@ -1739,6 +1793,14 @@ export class RaceScene extends Phaser.Scene {
       d(this.add.text(sx, y, `Без единой ошибки! +${FLAWLESS_BONUS} монет`, { fontFamily: FONT, fontSize: '28px', color: '#7dd3fc' }).setOrigin(0.5));
       y += 44;
     }
+    if (this.repaired) {
+      d(this.add.text(sx, y, `Починено слов: ${this.repaired}`, { fontFamily: FONT, fontSize: '26px', color: '#f4a261' }).setOrigin(0.5));
+      y += 40;
+    }
+    if (!this.sky && !practice && !prize && this.progress.toCar > 0) {
+      d(this.add.text(sx, y, `До новой машины: финиш ${this.progress.toCar} из ${CAR_FINISHES}`, { fontFamily: FONT, fontSize: '26px', color: '#ffffff' }).setOrigin(0.5));
+      y += 40;
+    }
     if (practice) {
       const hint = this.sky ? '' : flawless ? '\nНовые машины ждут на трассе «' + tracks[this.progress.level]!.name + '»!' : '';
       d(this.add.text(sx, y, `Тренировка: монеты пополам.${hint}`, { fontFamily: FONT, fontSize: '24px', color: '#adb5bd', align: 'center' }).setOrigin(0.5, 0));
@@ -1771,7 +1833,7 @@ export class RaceScene extends Phaser.Scene {
     d(button(this, W / 2, 640, this.sky ? 'Маршруты' : 'Трассы', () => this.showMenu(), { w: 280, h: 96, color: 0x277da1 }));
     d(button(this, W / 2 + 330, 640, 'Домой', () => goHome(this), { w: 280, h: 96, color: 0x6c757d }));
     const lines: Utterance[] = [this.ru(`raccoon.race.finish.${stars}`)];
-    if (prize) lines.push(this.ru(this.sky ? 'raccoon.sky.newplane' : 'raccoon.race.newcar'), english(prize.line));
+    if (prize) lines.push(this.ru(this.sky ? 'raccoon.sky.newplane' : flawless ? 'raccoon.race.newcar' : 'raccoon.race.newcar.finish'), english(prize.line));
     if (practice && flawless && !this.sky) lines.push(this.ru('raccoon.race.practice.car'));
     if (kit.won) lines.push(this.ru('raccoon.race.kit.won'));
     if (levelUp) lines.push(this.ru('raccoon.race.levelup'));

@@ -43,6 +43,28 @@ describe('word log («Судовой журнал»)', () => {
     expect([e.seen, e.right, e.wrong]).toEqual([4, 3, 1]);
   });
 
+  it('an early right answer keeps the due date; an overdue one moves exactly one box', () => {
+    const t0 = 1_000_000_000_000;
+    const H = DAY / 24;
+    let e = review(undefined, true, 'snake', t0);
+    e = review(e, true, 'race', t0 + 2 * DAY); // box 2, due in 3 days (72 h)
+    const due = e.due;
+    expect(due).toBe(t0 + 2 * DAY + 72 * H);
+    e = review(e, true, 'race', t0 + 3 * DAY); // a day later: counted, nothing moves
+    expect([e.box, e.due]).toEqual([2, due]);
+    e = review(e, true, 'race', due + H); // 73 h: one box up, not more
+    expect(e.box).toBe(3);
+    expect(e.due).toBe(due + H + BOX_DAYS[3] * DAY);
+  });
+
+  it('a quick fix after a miss is not a long-term recall', () => {
+    const t0 = 1_000_000_000_000;
+    let e = review(undefined, false, 'race', t0);
+    const due = e.due;
+    e = review(e, true, 'race', t0 + 60_000);
+    expect([e.box, e.due]).toEqual([0, due]);
+  });
+
   it('stores words across games and lists the due ones, most overdue first', () => {
     const t0 = 1_000_000_000_000;
     recordWord('apple', true, 'snake', t0);

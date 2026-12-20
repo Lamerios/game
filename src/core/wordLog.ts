@@ -77,7 +77,12 @@ export function review(entry: WordEntry | undefined, ok: boolean, game: string, 
     return e;
   }
   e.right++;
-  if (!entry || now >= entry.due) e.box = Math.min(MAX_BOX, e.box + 1);
+  // Right before it is due: counted, but the box and the due date stay as they
+  // were. Re-setting the date here pushed a word that keeps turning up (a repair
+  // row, the warm-up, another game the same day) further and further away, so
+  // its real spaced check never came.
+  if (entry && now < entry.due) return e;
+  e.box = Math.min(MAX_BOX, e.box + 1);
   e.due = now + BOX_DAYS[e.box]! * DAY;
   return e;
 }
