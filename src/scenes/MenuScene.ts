@@ -487,7 +487,10 @@ export class MenuScene extends Phaser.Scene {
   private drawTotal(map: ProgressMap) {
     const shop = loadShop();
     const total = balanceOf(totalStars(map), shop);
-    const seen = (this.registry.get('menu-stars') as number | undefined) ?? total;
+    // `seen` is what the counter showed last time: new stars fly in from it.
+    // After the shop the wallet is smaller, so the counter starts at the new
+    // balance instead of the old, bigger number.
+    const seen = Math.min((this.registry.get('menu-stars') as number | undefined) ?? total, total);
     this.registry.set('menu-stars', total);
     const x = W - 128;
     const y = 58;
