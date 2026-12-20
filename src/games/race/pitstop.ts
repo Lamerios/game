@@ -5,13 +5,16 @@ import { english } from '../../core/phrases';
 import { button, FONT, H, W } from '../../scenes/ui';
 import type { Host } from './garage';
 import { makeMaze, mazeSize, PUSHUPS, SQUATS, type Maze } from './logic';
+import { PER_STOP } from './mechanic';
+import { mechanicTasks } from './mechanicStage';
 
 type Dir = 'up' | 'right' | 'down' | 'left';
 const STEP: Record<Dir, [number, number, number]> = { up: [0, -1, 0], right: [1, 0, 1], down: [0, 1, 2], left: [-1, 0, 3] };
 
 /**
  * The garage after three crashes: ten squats, ten push-ups (the voice counts
- * each in English), then a maze: find the lost spare part and bring it to the
+ * each in English), two puzzles from the mechanic (gears, levers, friction,
+ * floating, magnets), then a maze: find the lost spare part and bring it to the
  * garage. The repair bar fills as each part is done.
  */
 export async function runPitStop(host: Host, o: { run: number; plane: boolean; track: number; carKey: string }): Promise<boolean> {
@@ -28,7 +31,7 @@ export async function runPitStop(host: Host, o: { run: number; plane: boolean; t
   // repair bar: squats, push-ups, maze
   add(sc.add.rectangle(W / 2, 112, 800, 30, 0xffffff, 0.2).setStrokeStyle(4, 0xffffff));
   const bar = add(sc.add.rectangle(W / 2 - 400, 112, 0, 30, 0x38b000).setOrigin(0, 0.5));
-  const total = SQUATS + PUSHUPS + 1;
+  const total = SQUATS + PUSHUPS + PER_STOP + 1;
   let done = 0;
   const progress = () => {
     done++;
@@ -83,6 +86,7 @@ export async function runPitStop(host: Host, o: { run: number; plane: boolean; t
 
   if (!(await exercise(SQUATS, 'Присел!', [o.plane ? 'raccoon.race.pit.plane' : 'raccoon.race.pit.0', 'raccoon.race.pit.1'], 'raccoon.race.pit.ten'))) return false;
   if (!(await exercise(PUSHUPS, 'Отжался!', ['raccoon.race.pit.push'], 'raccoon.race.pit.push.ten'))) return false;
+  if (!(await mechanicTasks(host, run, add, progress))) return false;
   if (!(await maze(host, run, add, o.track, o.carKey, o.plane))) return false;
   progress();
   host.beep([523, 784, 1046], 0.12);
