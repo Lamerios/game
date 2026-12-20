@@ -24,7 +24,7 @@ describe('anchor', () => {
     expect(clips.has('en.anchor.drop')).toBe(true);
   });
   it('climbs 0–20, 0–30, 0–40 with landmarks first, then reverse rounds', () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => anchor.LEVELS[l]!.max)).toEqual([10, 20, 20, 30, 30, 40, 40, 100, 100]);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((l) => anchor.LEVELS[l]!.max)).toEqual([10, 20, 20, 30, 30, 40, 40, 100, 100, 100, 100, 1000, 1000]);
     for (let level = 1; level <= anchor.MAX_LEVEL; level++)
       for (let seed = 1; seed < 15; seed++) {
         const rs = anchor.planRounds(level, mulberry32(seed));
