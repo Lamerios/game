@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
 import { recordWord } from '../../core/wordLog';
@@ -423,7 +424,9 @@ export class RaceScene extends Phaser.Scene {
     if (this.sky) return this.showSkyMenu();
     this.clear();
     const bg = this.keep(this.add.graphics());
-    bg.fillGradientStyle(0x14213d, 0x14213d, 0x3a0ca3, 0x3a0ca3, 1).fillRect(0, 0, W, H);
+    const garageBackdrop = richBackdrop(this, 'art-workshop', W, H, 0.65);
+    if (garageBackdrop) this.keep(garageBackdrop);
+    else bg.fillGradientStyle(0x14213d, 0x14213d, 0x3a0ca3, 0x3a0ca3, 1).fillRect(0, 0, W, H);
     for (let i = 0; i < 40; i++) bg.fillStyle(i % 2 ? 0xffffff : 0x222222, 0.9).fillRect(i * 32, 452, 32, 14).fillStyle(i % 2 ? 0x222222 : 0xffffff, 0.9).fillRect(i * 32, 466, 32, 14);
     this.keep(
       this.add.text(W / 2, 46, 'Гонка слов', { fontFamily: FONT, fontSize: '58px', color: '#ffd166', fontStyle: 'bold', stroke: '#14213d', strokeThickness: 10 }).setOrigin(0.5),
@@ -546,7 +549,9 @@ export class RaceScene extends Phaser.Scene {
   private showSkyMenu() {
     this.clear();
     const bg = this.keep(this.add.graphics());
-    bg.fillGradientStyle(0x48cae4, 0x48cae4, 0xcaf0f8, 0xcaf0f8, 1).fillRect(0, 0, W, 470);
+    const runwayBackdrop = richBackdrop(this, 'art-lagoon', W, H);
+    if (runwayBackdrop) this.keep(runwayBackdrop);
+    else bg.fillGradientStyle(0x48cae4, 0x48cae4, 0xcaf0f8, 0xcaf0f8, 1).fillRect(0, 0, W, 470);
     // far hills, the airfield grass and the runway with its centre line
     bg.fillStyle(0x95d5b2).fillEllipse(200, 470, 700, 120).fillEllipse(900, 476, 900, 110);
     bg.fillStyle(0x52b788).fillRect(0, 440, W, H - 440);

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { preloadRichArt } from './rich';
 import { CHARACTERS, strelkaSvg } from './characters';
 import { pieceSvg } from './chess';
 import {
@@ -49,4 +50,5 @@ export function preloadArt(scene: Phaser.Scene) {
     // Rasterised at 2× so portraits stay sharp when shown large and on retina phones.
     if (!scene.textures.exists(key)) scene.load.svg(key, toUri(s), { scale: key.startsWith('bg-') ? 1 : 2 });
   }
+  preloadRichArt(scene);
 }

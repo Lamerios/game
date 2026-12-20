@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { menuIcon } from '../art/rich';
 import { voice } from '../core/audio';
 import { join, phrase, type PhraseId, type Utterance } from '../core/phrases';
 import { analytics, track } from '../core/analytics';
@@ -88,7 +89,7 @@ interface Tile {
  * Main menu, the first screen. Built for a child who does not read yet:
  *  - one row of big picture tiles, one choice in the middle at a time;
  *  - every tile says its name aloud when it comes to the middle;
- *  - the middle tile starts with one more tap (or its green ▶), a side tile
+ *  - the middle tile starts with one more tap (or its green ?), a side tile
  *    first slides to the middle, so a stray tap never throws the child into a game;
  *  - Rumb suggests a game (new ones first, then the one played longest ago) and the
  *    row opens on it;
@@ -140,10 +141,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
-    // Back on the menu: "Домой" in the next game goes here again, not to the cabin.
+    // Back on the menu: "�����" in the next game goes here again, not to the cabin.
     this.registry.remove(RETURN_TO);
     const state = this.registry.get('state') as GameState;
-    // Back home from a game ("Домой"): whatever was running ends as left in the middle.
+    // Back home from a game ("�����"): whatever was running ends as left in the middle.
     analytics.abandonAll('home');
     this.tiles = [];
     this.dots = [];
@@ -157,7 +158,7 @@ export class MenuScene extends Phaser.Scene {
     this.drawBackdrop();
 
     const title = this.add
-      .text(W / 2, 58, `Капитан ${state.profile.childName}`, {
+      .text(W / 2, 58, `����⠭ ${state.profile.childName}`, {
         fontFamily: FONT, fontSize: '50px', color: '#ffffff', fontStyle: 'bold', stroke: '#14365a', strokeThickness: 11,
         shadow: { offsetX: 0, offsetY: 5, color: '#0b2233', blur: 0, fill: true, stroke: true },
       })
@@ -166,26 +167,33 @@ export class MenuScene extends Phaser.Scene {
     const parent = this.add.container(W - 112, H - 34);
     const pbg = this.add.graphics();
     pbg.fillStyle(0x0b2233, 0.6).fillRoundedRect(-100, -22, 200, 44, 22);
-    parent.add([pbg, this.add.text(0, 0, 'Для родителей', { fontFamily: FONT, fontSize: '21px', color: '#ffffff' }).setOrigin(0.5)]);
+    parent.add([pbg, this.add.text(0, 0, '��� த�⥫��', { fontFamily: FONT, fontSize: '21px', color: '#ffffff' }).setOrigin(0.5)]);
     parent.setSize(200, 44).setInteractive({ useHandCursor: true }).on('pointerup', () => openParentGate(this, state));
 
+    title.setScale(Math.min(1, 620 / title.width));
     if (this.registry.get('menu-unlocked')) {
       void this.start(false);
       track('menu', 'menu.open');
       return;
     }
     // First screen after loading: one big button, the tap unlocks audio.
-    title.setY(H / 2 - 130).setScale(1.3);
+    const welcomeScale = Math.min(1.3, 690 / title.width);
+    title.setY(225).setScale(welcomeScale);
     parent.setVisible(false);
-    const rumb = this.add.image(W / 2, H / 2 - 260, 'char-rumb').setDisplaySize(150, 150).setVisible(false);
-    const play = this.playButton(W / 2, H / 2 + 40, () => {
+    const rumb = this.add.image(169, 512, this.navigatorKey()).setOrigin(0.45, 0.97).setDisplaySize(244, 244);
+    if (!this.textures.exists('menu-cove')) rumb.setPosition(W / 2, 172).setDisplaySize(145, 145);
+    const settledScale = Math.min(1, 620 / title.width);
+    let entered = false;
+    const play = this.playButton(W / 2, 370, () => {
+      if (entered) return;
+      entered = true;
       const ctx = (this.sound as Phaser.Sound.WebAudioSoundManager).context;
       if (ctx && ctx.state === 'suspended') void ctx.resume();
       voice.unlock();
       this.registry.set('menu-unlocked', true);
       track('menu', 'menu.open', { first: true });
       this.tweens.add({ targets: play, scale: 0, alpha: 0, duration: 250, onComplete: () => play.destroy() });
-      this.tweens.add({ targets: title, y: 58, scale: 1, duration: 450, ease: 'Cubic.easeOut' });
+      this.tweens.add({ targets: title, y: 58, scale: settledScale, duration: 450, ease: 'Cubic.easeOut' });
       rumb.destroy();
       parent.setVisible(true);
       void this.start(true);
@@ -272,7 +280,7 @@ export class MenuScene extends Phaser.Scene {
 
   // ---------- task of the week ----------
 
-  /** A cup ribbon on the week's game: «Неделя 1/3». */
+  /** A cup ribbon on the week's game: <������ 1/3>. */
   private drawWeekBadge() {
     const t = this.tiles.find((x) => x.game.id === this.weekId);
     if (!t) return;
@@ -280,14 +288,14 @@ export class MenuScene extends Phaser.Scene {
     const c = this.add.container(0, TILE_H / 2 - 44);
     const g = this.add.graphics();
     g.fillStyle(done ? 0x2dc653 : 0xffb703).fillRoundedRect(-120, -22, 240, 44, 22).lineStyle(4, 0x14365a).strokeRoundedRect(-120, -22, 240, 44, 22);
-    const label = done ? '🏆 Кубок недели!' : `🏆 Неделя: ${Math.min(this.weekHave, WEEK_GOAL)} из ${WEEK_GOAL}`;
+    const label = done ? '?? �㡮� ������!' : `?? ������: ${Math.min(this.weekHave, WEEK_GOAL)} �� ${WEEK_GOAL}`;
     c.add([g, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '23px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
     t.box.add(c);
   }
 
   private cupFx() {
     if (!this.scene.isActive()) return;
-    const cup = this.add.text(W / 2, H / 2, '🏆', { fontSize: '200px' }).setOrigin(0.5).setDepth(900).setScale(0);
+    const cup = this.add.text(W / 2, H / 2, '??', { fontSize: '200px' }).setOrigin(0.5).setDepth(900).setScale(0);
     this.tweens.add({ targets: cup, scale: 1, duration: 500, ease: 'Back.easeOut', hold: 1400, yoyo: true, onComplete: () => cup.destroy() });
   }
 
@@ -307,10 +315,10 @@ export class MenuScene extends Phaser.Scene {
       return o;
     };
     add(this.add.rectangle(W / 2, H / 2, W, H, 0x0b2233, 0.94).setInteractive());
-    add(this.add.image(W / 2, 230, 'char-rumb').setDisplaySize(200, 200));
+    add(this.add.image(W / 2, 230, this.navigatorKey()).setDisplaySize(200, 200));
     const chest = add(this.add.image(W / 2, 420, 'crate').setDisplaySize(170, 170));
     this.tweens.add({ targets: chest, angle: { from: -4, to: 4 }, yoyo: true, repeat: -1, duration: 500 });
-    add(this.add.text(W / 2, 100, 'Пора отдохнуть, капитан!', { fontFamily: FONT, fontSize: '46px', color: '#ffd166', fontStyle: 'bold', stroke: '#14365a', strokeThickness: 9 }).setOrigin(0.5));
+    add(this.add.text(W / 2, 100, '��� �⤮����, ����⠭!', { fontFamily: FONT, fontSize: '46px', color: '#ffd166', fontStyle: 'bold', stroke: '#14365a', strokeThickness: 9 }).setOrigin(0.5));
     const close = () => layer.forEach((o) => o.destroy());
     const rest = () => {
       close();
@@ -319,7 +327,7 @@ export class MenuScene extends Phaser.Scene {
       track('menu', 'rest.take', { kind, coins: REST_COINS });
       this.sleepScreen();
     };
-    add(button(this, W / 2 + (kind === 'offer' ? -200 : 0), 590, 'Сундук и отдых', rest, { w: 380, h: 96, color: 0xe09f3e }));
+    add(button(this, W / 2 + (kind === 'offer' ? -200 : 0), 590, '�㭤� � ����', rest, { w: 380, h: 96, color: 0xe09f3e }));
     // Keyboard, gamepad and TV remote: Enter takes the chest.
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Enter' && e.code !== 'Space') return;
@@ -328,7 +336,7 @@ export class MenuScene extends Phaser.Scene {
     };
     this.input.keyboard?.on('keydown', onKey);
     if (kind === 'offer') {
-      add(button(this, W / 2 + 230, 590, 'Ещё одну игру', () => {
+      add(button(this, W / 2 + 230, 590, '��� ���� ����', () => {
         close();
         chooseOneMore();
         track('menu', 'rest.more');
@@ -339,17 +347,17 @@ export class MenuScene extends Phaser.Scene {
     this.say(phrase(kind === 'offer' ? 'rumb.rest.offer' : 'rumb.rest.final'));
   }
 
-  /** «До встречи»: Rumb sleeps; after a real break the menu opens again by itself. */
+  /** <�� �����>: Rumb sleeps; after a real break the menu opens again by itself. */
   private sleepScreen() {
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(800);
       return o;
     };
     add(this.add.rectangle(W / 2, H / 2, W, H, 0x081a2b, 0.92).setInteractive());
-    const r = add(this.add.image(W / 2, 300, 'char-rumb').setDisplaySize(220, 220).setAngle(-12));
+    const r = add(this.add.image(W / 2, 300, this.navigatorKey()).setDisplaySize(220, 220).setAngle(-12));
     this.tweens.add({ targets: r, y: 310, yoyo: true, repeat: -1, duration: 1600, ease: 'Sine.easeInOut' });
     add(this.add.text(W / 2 + 140, 190, 'z z z', { fontFamily: FONT, fontSize: '48px', color: '#ffffff' }).setAlpha(0.8));
-    add(this.add.text(W / 2, 520, 'Отдыхаем. Кораблю тоже нужен отдых!', { fontFamily: FONT, fontSize: '38px', color: '#ffffff' }).setOrigin(0.5));
+    add(this.add.text(W / 2, 520, '���堥�. ��ࠡ�� ⮦� �㦥� ����!', { fontFamily: FONT, fontSize: '38px', color: '#ffffff' }).setOrigin(0.5));
     const left = add(this.add.text(W / 2, 590, '', { fontFamily: FONT, fontSize: '28px', color: '#9ad1ff' }).setOrigin(0.5));
     this.say(phrase('rumb.rest.bye'));
     const tick = () => {
@@ -359,7 +367,7 @@ export class MenuScene extends Phaser.Scene {
         this.time.delayedCall(2500, () => this.scene.restart());
         return;
       }
-      left.setText(`Снова в море через ${Math.ceil(wait / 60000)} мин`);
+      left.setText(`����� � ��� �१ ${Math.ceil(wait / 60000)} ���`);
       this.time.delayedCall(20000, tick);
     };
     tick();
@@ -367,7 +375,31 @@ export class MenuScene extends Phaser.Scene {
 
   // ---------- backdrop ----------
 
+  private navigatorKey() {
+    return 'char-rumb';
+  }
+
   private drawBackdrop() {
+    if (this.textures.exists('menu-cove')) {
+      this.add.image(0, 0, 'menu-cove').setOrigin(0).setDisplaySize(W, H);
+      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      // Keep glints in open water. The lighthouse lens is at (158, 101).
+      const glow = this.add.graphics({ x: 158, y: 101 });
+      for (const radius of [48, 36, 26, 16, 9]) {
+        glow.fillStyle(0xfff4b1, 0.14).fillCircle(0, 0, radius);
+      }
+      this.tweens.add({ targets: glow, alpha: 0.12, duration: 2300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      for (let i = 0; i < 10; i++) {
+        const x = 425 + (i * 149) % 440;
+        const y = 484 + (i * 53) % 200;
+        const glint = this.add.ellipse(x, y, 14 + (i % 4) * 8, 2.5, 0xfffbd9).setAlpha(0);
+        this.tweens.add({ targets: glint, x: x + 17, alpha: 0.83, duration: 1300 + 83 * i,
+          delay: 320 * i, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+      this.drawGulls();
+      return;
+    }
+    // Keep the original procedural scene for an incomplete or old offline cache.
     const sky = this.add.graphics();
     sky.fillGradientStyle(0x48b5e8, 0x48b5e8, 0xbfe9ff, 0xbfe9ff, 1).fillRect(0, 0, W, 470);
     // Sun with slowly turning rays.
@@ -415,6 +447,10 @@ export class MenuScene extends Phaser.Scene {
       const s = this.add.star(Phaser.Math.Between(20, W - 20), Phaser.Math.Between(500, 700), 4, 2, 7, 0xffffff, 0.8);
       this.tweens.add({ targets: s, alpha: 0, scale: 0.4, yoyo: true, repeat: -1, delay: i * 300, duration: 1200 });
     }
+    this.drawGulls();
+  }
+
+  private drawGulls() {
     for (let i = 0; i < 2; i++) {
       const gull = this.add.image(-60, 130 + i * 60, 'gull').setDisplaySize(60, 41);
       this.tweens.add({ targets: gull, x: W + 80, duration: 22000 + i * 6000, delay: i * 7000, repeat: -1 });
@@ -436,7 +472,7 @@ export class MenuScene extends Phaser.Scene {
     barrel.fillStyle(0xa0662e).fillRoundedRect(-36, -30, 72, 70, 14);
     barrel.lineStyle(5, 0x5c3317).strokeRoundedRect(-44, -30, 88, 70, 18);
     barrel.lineStyle(4, 0x3d2210).lineBetween(-44, -12, 44, -12).lineBetween(-44, 22, 44, 22);
-    const rumb = this.add.image(74, 600, 'char-rumb').setDisplaySize(120, 120).setInteractive({ useHandCursor: true });
+    const rumb = this.add.image(74, 600, this.navigatorKey()).setDisplaySize(120, 120).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: rumb, y: 590, angle: 4, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.easeInOut' });
     rumb.on('pointerup', () => {
       const tip = this.games.find((g) => g.id === this.tipId);
@@ -481,7 +517,7 @@ export class MenuScene extends Phaser.Scene {
 
   /**
    * Stars the child can spend (earned minus spent in the shop). Tapping the
-   * counter or the shop button opens «Лавка Пломбира»; under it the piggy bank
+   * counter or the shop button opens <����� �������>; under it the piggy bank
    * shows how much is still missing for the goal.
    */
   private drawTotal(map: ProgressMap) {
@@ -515,7 +551,7 @@ export class MenuScene extends Phaser.Scene {
     bg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
     bg.fillStyle(ready ? 0x2dc653 : 0xffd166).fillRoundedRect(-100, -26, 200, 52, 26);
     bg.lineStyle(4, 0x14365a).strokeRoundedRect(-100, -26, 200, 52, 26);
-    const label = goal ? (goal.missing ? `🐷 Лавка · ещё ${goal.missing}` : '🐷 Лавка · хватает!') : '🛒 Лавка';
+    const label = goal ? (goal.missing ? `?? ����� � ��� ${goal.missing}` : '?? ����� � 墠⠥�!') : '?? �����';
     btn.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: goal ? '21px' : '26px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
     btn.setSize(200, 52).setInteractive({ useHandCursor: true });
     btn.on('pointerup', () => this.openShop('button'));
@@ -528,7 +564,7 @@ export class MenuScene extends Phaser.Scene {
     cg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
     cg.fillStyle(0x1b4965).fillRoundedRect(-100, -26, 200, 52, 26);
     cg.lineStyle(4, 0xffd166).strokeRoundedRect(-100, -26, 200, 52, 26);
-    cab.add([cg, this.add.text(0, 0, '🛏 Моя каюта', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
+    cab.add([cg, this.add.text(0, 0, '?? ��� ����', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
     cab.setSize(200, 52).setInteractive({ useHandCursor: true });
     cab.on('pointerup', () => this.openCabin());
   }
@@ -591,16 +627,18 @@ export class MenuScene extends Phaser.Scene {
     const HEAD = 214;
     const bg = this.add.graphics();
     bg.fillStyle(0x0b2233, 0.3).fillRoundedRect(-hw + 5, -hh + 12, TILE_W, TILE_H, 30);
-    bg.fillStyle(0xffffff).fillRoundedRect(-hw, -hh, TILE_W, TILE_H, 30);
+    bg.fillStyle(0xfff5dd).fillRoundedRect(-hw, -hh, TILE_W, TILE_H, 30);
     bg.fillStyle(g.color).fillRoundedRect(-hw, -hh, TILE_W, HEAD, { tl: 30, tr: 30, bl: 0, br: 0 });
     // Light from above and a few bubbles on the coloured part.
     bg.fillStyle(0xffffff, 0.12).fillRoundedRect(-hw + 12, -hh + 10, TILE_W - 24, 40, 20);
     bg.fillStyle(0xffffff, 0.12).fillCircle(hw - 44, -hh + 170, 46).fillCircle(-hw + 38, -hh + 190, 26).fillCircle(-hw + 70, -hh + 70, 14);
     bg.fillStyle(0x000000, 0.12).fillRect(-hw, -hh + HEAD - 8, TILE_W, 8);
     bg.lineStyle(6, 0x14365a).strokeRoundedRect(-hw, -hh, TILE_W, TILE_H, 30);
+    bg.lineStyle(2, 0xffdb91, 0.95).strokeRoundedRect(-hw + 7, -hh + 7, TILE_W - 14, TILE_H - 14, 23);
     box.add(bg);
-    if (this.textures.exists(g.icon.key)) {
-      const img = this.add.image(0, -hh + HEAD / 2 + 4, g.icon.key);
+    const icon = menuIcon(this, g.id, g.icon.key);
+    if (this.textures.exists(icon)) {
+      const img = this.add.image(0, -hh + HEAD / 2 + 4, icon);
       img.setScale(Math.min(210 / img.width, 170 / img.height));
       box.add(img);
       this.tweens.add({ targets: img, y: img.y - 7, yoyo: true, repeat: -1, duration: 1400 + (g.id.length % 5) * 120, ease: 'Sine.easeInOut' });
@@ -628,7 +666,7 @@ export class MenuScene extends Phaser.Scene {
       const r = this.add.container(hw - 44, -hh + 26).setAngle(16);
       const rb = this.add.graphics();
       rb.fillStyle(0xe63946).fillRoundedRect(-56, -19, 112, 38, 12).lineStyle(4, 0xffffff).strokeRoundedRect(-56, -19, 112, 38, 12);
-      r.add([rb, this.add.text(0, 0, 'Новое!', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
+      r.add([rb, this.add.text(0, 0, '�����!', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
       this.tweens.add({ targets: r, scale: 1.1, yoyo: true, repeat: -1, duration: 600 });
       box.add(r);
     }
@@ -640,7 +678,7 @@ export class MenuScene extends Phaser.Scene {
     ring.setVisible(false);
     box.addAt(ring, 0);
 
-    // Big green ▶ on the bottom edge of the middle tile.
+    // Big green ? on the bottom edge of the middle tile.
     const play = this.add.container(0, hh + 6);
     const pg = this.add.graphics();
     pg.fillStyle(0x0b2233, 0.3).fillCircle(0, 6, 44);
@@ -662,7 +700,7 @@ export class MenuScene extends Phaser.Scene {
     const c = this.add.container(-TILE_W / 2 + 26, -TILE_H / 2 + 20);
     const g = this.add.graphics();
     g.fillStyle(0xffffff).fillCircle(0, 0, 40).lineStyle(5, 0xffd60a).strokeCircle(0, 0, 40);
-    c.add([g, this.add.image(0, 2, 'char-rumb').setDisplaySize(70, 70)]);
+    c.add([g, this.add.image(0, 2, this.navigatorKey()).setDisplaySize(70, 70)]);
     this.tweens.add({ targets: c, angle: { from: -10, to: 10 }, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
     t.box.add(c);
 
@@ -830,11 +868,14 @@ export class MenuScene extends Phaser.Scene {
 
   private playButton(x: number, y: number, onClick: () => void) {
     const g = this.add.graphics();
-    g.fillStyle(0x0b2233, 0.35).fillRoundedRect(-200, -56 + 8, 400, 112, 56);
+    g.fillStyle(0x103552, 0.22).fillRoundedRect(-208, -43, 416, 120, 60);
+    g.fillStyle(0x103552).fillRoundedRect(-208, -63, 416, 130, 64);
+    g.fillStyle(0xb95513).fillRoundedRect(-202, -54, 404, 116, 58);
     g.fillStyle(0xffb703).fillRoundedRect(-200, -56, 400, 112, 56);
     g.fillStyle(0xffd166).fillRoundedRect(-188, -50, 376, 50, 25);
-    g.lineStyle(6, 0x9c6500).strokeRoundedRect(-200, -56, 400, 112, 56);
-    const t = this.add.text(0, 0, 'Играть!', { fontFamily: FONT, fontSize: '56px', color: '#5a3200', fontStyle: 'bold' }).setOrigin(0.5);
+    g.lineStyle(4, 0xffed96).strokeRoundedRect(-198, -54, 396, 108, 54);
+    g.fillStyle(0x663200).fillTriangle(-146, -18, -146, 18, -119, 0);
+    const t = this.add.text(15, 0, '�����!', { fontFamily: FONT, fontSize: '56px', color: '#5a3200', fontStyle: 'bold' }).setOrigin(0.5);
     const c = this.add.container(x, y, [g, t]).setSize(400, 112).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: c, scale: 1.06, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
     c.on('pointerup', onClick);

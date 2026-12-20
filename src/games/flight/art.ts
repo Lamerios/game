@@ -25,9 +25,9 @@ function tone(hex: string, t: number): string {
 
 function defs(p: Plane) {
   return `<defs>
-    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tone(p.body, 0.35)}"/><stop offset=".55" stop-color="${p.body}"/><stop offset="1" stop-color="${tone(p.body, -0.25)}"/></linearGradient>
-    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tone(p.body, 0.25)}"/><stop offset="1" stop-color="${tone(p.body, -0.2)}"/></linearGradient>
-    <radialGradient id="f" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="${tone(p.body, 0.45)}"/><stop offset=".6" stop-color="${p.body}"/><stop offset="1" stop-color="${tone(p.body, -0.3)}"/></radialGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tone(p.body, 0.48)}"/><stop offset=".55" stop-color="${p.body}"/><stop offset="1" stop-color="${tone(p.body, -0.4)}"/></linearGradient>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tone(p.body, 0.38)}"/><stop offset="1" stop-color="${tone(p.body, -0.34)}"/></linearGradient>
+    <radialGradient id="f" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="${tone(p.body, 0.55)}"/><stop offset=".6" stop-color="${p.body}"/><stop offset="1" stop-color="${tone(p.body, -0.4)}"/></radialGradient>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0fbfc"/><stop offset="1" stop-color="#5fa8d3"/></linearGradient>
     <radialGradient id="j" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffb703"/><stop offset="1" stop-color="#e85d04" stop-opacity="0"/></radialGradient>
   </defs>`;

@@ -1,4 +1,5 @@
 import type { Car, Track } from './logic';
+import { tone } from '../../art/kit';
 
 /**
  * Race art as SVG strings: cars seen from behind, city houses, street props.
@@ -53,7 +54,20 @@ function deco(c: Car): string {
 
 /** A race car from behind, as the child sees his own car. */
 export function carSvg(c: Car): string {
-  const svg = carBody(c);
+  const paint = `<defs>
+    <linearGradient id="paint-rich" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${tone(c.body, 0.32)}"/>
+      <stop offset=".28" stop-color="${c.body}"/>
+      <stop offset=".65" stop-color="${tone(c.body, -0.1)}"/>
+      <stop offset="1" stop-color="${tone(c.body, -0.35)}"/>
+    </linearGradient>
+    <linearGradient id="paint-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${tone(c.dark, 0.27)}"/><stop offset="1" stop-color="${tone(c.dark, -0.28)}"/>
+    </linearGradient>
+  </defs>`;
+  const svg = carBody(c).replace(/^(<svg[^>]*>)/, '$1' + paint)
+    .split(`fill="${c.body}"`).join('fill="url(#paint-rich)"')
+    .split(`fill="${c.dark}"`).join('fill="url(#paint-dark)"');
   return c.deco ? svg.replace(/<\/svg>$/, `${deco(c)}</svg>`) : svg;
 }
 

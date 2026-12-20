@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { starsFor } from '../common/collections';
 import { startRun, type Run } from '../../core/analytics';
@@ -65,7 +66,7 @@ export class LogbookScene extends Phaser.Scene {
   }
 
   private drawBook() {
-    this.add.rectangle(W / 2, H / 2, W, H, 0x1b4965);
+    if (!richBackdrop(this, 'art-workshop', W, H, 0.7)) this.add.rectangle(W / 2, H / 2, W, H, 0x1b4965);
     const g = this.add.graphics();
     g.fillStyle(0x5c3317).fillRoundedRect(70, 70, 1040, 600, 26);
     g.fillStyle(0xfff3d6).fillRoundedRect(96, 90, 486, 560, 14).fillRoundedRect(598, 90, 486, 560, 14);

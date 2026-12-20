@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -219,7 +220,9 @@ export class ParcelScene extends Phaser.Scene {
 
   private drawBackground() {
     const g = this.keep(this.add.graphics());
-    g.fillGradientStyle(0xa9def9, 0xa9def9, 0xd8f3dc, 0xd8f3dc, 1).fillRect(0, 0, W, H);
+    const backdrop = richBackdrop(this, 'art-meadow', W, H);
+    if (backdrop) this.keep(backdrop);
+    else g.fillGradientStyle(0xa9def9, 0xa9def9, 0xd8f3dc, 0xd8f3dc, 1).fillRect(0, 0, W, H);
     // Soft land patches so it reads as a map, not a diagram.
     g.fillStyle(0xb7e4c7, 0.8);
     for (let k = 0; k < 7; k++) g.fillEllipse(120 + k * 190, 300 + ((k * 97) % 160), 360, 240);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -104,7 +105,7 @@ export class JamScene extends Phaser.Scene {
 
   private drawHarbor() {
     const g = this.add.graphics();
-    g.fillStyle(0x1b4965).fillRect(0, 0, W, H);
+    if (!richBackdrop(this, 'bg-sea', W, H, 0.8)) g.fillStyle(0x1b4965).fillRect(0, 0, W, H);
     // Stone pier around the berths, the open sea behind the exit.
     g.fillStyle(0x8d99ae).fillRoundedRect(BX - 26, BY - 26, N * CELL + 52, N * CELL + 52, 18);
     g.fillStyle(0x48cae4).fillRect(BX, BY, N * CELL, N * CELL);

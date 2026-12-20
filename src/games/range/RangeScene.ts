@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { analytics, startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -134,11 +135,13 @@ export class RangeScene extends Phaser.Scene {
 
   private drawDeck() {
     const g = this.add.graphics();
+    if (!richBackdrop(this, 'art-ocean', W, H)) {
     g.fillGradientStyle(0x8ecae6, 0x8ecae6, 0xcaf0f8, 0xcaf0f8).fillRect(0, 0, W, 300);
     g.fillStyle(0xffffff, 0.9).fillEllipse(220, 90, 200, 50).fillEllipse(980, 120, 240, 60).fillEllipse(640, 60, 160, 40);
     g.fillStyle(0x1b4965).fillRect(0, 300, W, 280);
     g.fillStyle(0x277da1);
     for (let y = 320; y < 560; y += 40) for (let x = (y / 40) % 2 ? 0 : 60; x < W; x += 120) g.fillEllipse(x, y, 70, 8);
+    }
     // Deck: planks, rail.
     g.fillStyle(0xa5683a).fillRect(0, 560, W, 160);
     g.lineStyle(3, 0x7a4a24);

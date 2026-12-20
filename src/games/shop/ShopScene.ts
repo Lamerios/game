@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { faceSvg, FACE_CHARS, type FaceChar } from '../../art/emotions';
 import { startRun, track, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -202,7 +203,7 @@ export class ShopScene extends Phaser.Scene {
     const g = this.add.graphics();
     // Wall of warm planks, two shelves, the counter at the bottom.
     const tones = [0xb07d52, 0xa8744a, 0xb8865c, 0xa06c43];
-    for (let i = 0, x = 0; x < W; i++, x += 80) {
+    if (!richBackdrop(this, 'art-workshop', W, H)) for (let i = 0, x = 0; x < W; i++, x += 80) {
       g.fillStyle(tones[i % tones.length]!).fillRect(x, 0, 80, H);
       g.fillStyle(0xffffff, 0.05).fillRect(x + 5, 0, 8, H);
       g.fillStyle(0x3d2412, 0.45).fillRect(x + 78, 0, 2, H);

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { preloadArt } from '../art/load';
+import { activateRichArt } from '../art/rich';
 import { voice } from '../core/audio';
 import { GameState } from '../game-state';
 import { setChildName } from '../core/phrases';
@@ -24,6 +25,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   async create() {
+    activateRichArt(this);
     // Newest progress from the family's other devices first (waits a few seconds at most, offline it skips).
     const [state] = await Promise.all([startSync().then(() => GameState.load()), voice.init()]);
     this.registry.set('state', state);

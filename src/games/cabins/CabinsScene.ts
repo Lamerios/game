@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -56,7 +57,7 @@ export class CabinsScene extends Phaser.Scene {
     this.index = 0;
     this.clean = 0;
     const g = this.add.graphics();
-    g.fillGradientStyle(0x8ecae6, 0x8ecae6, 0x219ebc, 0x219ebc).fillRect(0, 0, W, H);
+    if (!richBackdrop(this, 'art-workshop', W, H, 0.8)) g.fillGradientStyle(0x8ecae6, 0x8ecae6, 0x219ebc, 0x219ebc).fillRect(0, 0, W, H);
     button(this, 1190, 40, 'Домой', () => this.leave(), { w: 160, h: 64, color: 0x6c757d });
     this.run = startRun('cabins', { level: this.level });
     this.startLevel = this.level;

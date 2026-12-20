@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { OL, svg } from '../../art/objects';
@@ -65,7 +66,7 @@ export class MapPuzzleScene extends Phaser.Scene {
     this.turnsUsed = 0;
     this.misdrops = 0;
     this.startedAt = Date.now();
-    this.add.rectangle(W / 2, H / 2, W, H, 0x1b4965);
+    if (!richBackdrop(this, 'bg-sea', W, H, 0.65)) this.add.rectangle(W / 2, H / 2, W, H, 0x1b4965);
     this.add.text(40, 40, `Порванная карта · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#fff' }).setOrigin(0, 0.5);
     button(this, 1190, 40, 'Домой', () => this.leave(), { w: 160, h: 64, color: 0x6c757d });
     this.add.image(1180, 640, 'char-rumb').setDisplaySize(120, 120);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { richBackdrop } from '../../art/rich';
 import { loadGame } from '../../core/progress';
 import { skinById, type Skin } from '../common/collections';
 import { showProgress } from '../common/progressUi';
@@ -232,7 +233,7 @@ export class SnakeScene extends Phaser.Scene {
   // ---------- layout ----------
 
   private drawBoard() {
-    this.add.rectangle(W / 2, H / 2, W, H, 0x74c69d);
+    if (!richBackdrop(this, 'art-meadow', W, H)) this.add.rectangle(W / 2, H / 2, W, H, 0x74c69d);
     const g = this.add.graphics();
     g.fillStyle(0x8d5524).fillRoundedRect(X0 - 14, Y0 - 14, COLS * CELL + 28, ROWS * CELL + 28, 18);
     g.lineStyle(6, 0x5c3317).strokeRoundedRect(X0 - 14, Y0 - 14, COLS * CELL + 28, ROWS * CELL + 28, 18);
