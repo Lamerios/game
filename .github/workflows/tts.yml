@@ -14,6 +14,8 @@ on:
       - src/core/dictionary.ts
       - tools/tts.ts
       - tools/kokoro_tts.py
+      - tools/stress_check.py
+      - content/stress-ok.txt
       - .github/workflows/tts.yml
   workflow_dispatch:
     inputs:
@@ -42,6 +44,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # A wrong stress must never reach the voice: stop here until every word is fixed or reviewed.
+      - name: Check Russian stresses against the dictionary
+        run: |
+          curl -sSLo /tmp/acc.zip https://raw.githubusercontent.com/Koziev/NLP_Datasets/master/Stress/all_accents.zip
+          unzip -oq /tmp/acc.zip -d /tmp
+          npx tsx tools/ru_clips.ts > /tmp/clips.json
+          python3 tools/stress_check.py /tmp/all_accents.tsv /tmp/clips.json
       - name: What needs voicing
         id: needs
         run: npx tsx tools/tts.ts --needs | tee -a "$GITHUB_OUTPUT"
@@ -64,7 +73,8 @@ jobs:
         if: steps.key.outputs.ok == 'true' && steps.needs.outputs.kokoro != '0'
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q espeak-ng ffmpeg
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          # torch 2.16 (2026-12-17) dropped torch.jit.script, which spaCy curated-transformers (via kokoro/misaki) still uses.
+          pip install -q "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install -q "kokoro>=0.9.4" soundfile
       - run: npm run tts
         if: steps.key.outputs.ok == 'true'

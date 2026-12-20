@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { goHome } from '../games/common/home';
 import { track } from '../core/analytics';
 import type { GameState } from '../game-state';
 import { INTRO, strelkaParts } from '../story/script';
@@ -108,7 +109,7 @@ export class HarborScene extends Phaser.Scene {
     // Back to the main menu with all the games.
     button(this, 110, 50, 'Меню', () => {
       state.leaveVoyage();
-      this.scene.start('Menu');
+      goHome(this);
     }, { w: 180, h: 70, color: 0x6c757d });
     this.add
       .text(W - 20, H - 20, 'Для родителей', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', backgroundColor: '#0b2233', padding: { x: 12, y: 8 } })

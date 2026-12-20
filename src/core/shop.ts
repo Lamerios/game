@@ -11,7 +11,7 @@
  * What is sold (CATALOG):
  *  - treats: cheap, can be bought again and again, given to a crew member;
  *  - cabin things: bought once, stand in the captain's cabin;
- *  - dreams: big things (60–100) to save up for;
+ *  - dreams: big things (120–250) to save up for;
  *  - prizes from the parents: real-life rewards the parent adds in the parent
  *    panel (a trip to the cinema…); after buying, the child shows the parent.
  *
@@ -34,14 +34,30 @@ export interface Item {
   shelf: Shelf;
   /** Russian name, for the bubble and the parent panel. */
   ru: string;
+  /** Cabin things: the mini-game (registry id) the thing opens in the cabin. */
+  game?: string;
 }
 
-const item = (shelf: Shelf, id: string, price: number, ru: string): Item => ({ id, price, shelf, ru });
+const item = (shelf: Shelf, id: string, price: number, ru: string, game?: string): Item => ({ id, price, shelf, ru, ...(game ? { game } : {}) });
 
 /**
- * Prices: a treat is a game or two (3–12), a cabin thing a good day (15–48),
- * a dream several days (60–100). Artemiy earned about 25 stars a day in
- * November–December 2026 (stats export 2026-12-13).
+ * How many stars a play day brings, for pricing. Artemiy's log 14.11–13.12.2026:
+ * 459 stars in 11 active days (42 a day in ~40-minute sittings), 16 a calendar
+ * day. Since PR #47 a day stops softly after 25 minutes, so a play day is
+ * about 30 stars, three or four play days a week.
+ */
+export const STARS_PER_PLAY_DAY = 30;
+
+/**
+ * Prices, in play days (STARS_PER_PLAY_DAY):
+ *  - a treat is a game or two (3–12 stars, under half a day);
+ *  - a cabin thing is one to three days (25–100); there is one for every
+ *    mini-game, and in the cabin it opens that game;
+ *  - a dream is four to eight days (120–250) of saving up.
+ * The whole cabin plus the dreams is about 67 play days; with both improvements
+ * of every cabin thing about 185 (most of a year at three or four days a week).
+ * Stars earned before the shop opened (≈ 460 by mid-December) buy the cheap
+ * half of the cabin straight away; after that a new thing every two days.
  */
 export const CATALOG: readonly Item[] = [
   item('treat', 'cookie', 3, 'печенье'),
@@ -53,24 +69,30 @@ export const CATALOG: readonly Item[] = [
   item('treat', 'pizza', 9, 'пицца'),
   item('treat', 'cake', 12, 'торт'),
 
-  item('cabin', 'ball', 15, 'мяч'),
-  item('cabin', 'kite', 17, 'воздушный змей'),
-  item('cabin', 'drum', 19, 'барабан'),
-  item('cabin', 'teddy', 21, 'мишка'),
-  item('cabin', 'guitar', 24, 'гитара'),
-  item('cabin', 'compass', 27, 'компас'),
-  item('cabin', 'globe', 29, 'глобус'),
-  item('cabin', 'telescope', 33, 'подзорная труба'),
-  item('cabin', 'camera', 36, 'фотоаппарат'),
-  item('cabin', 'robot', 39, 'робот'),
-  item('cabin', 'swords', 43, 'сабли'),
-  item('cabin', 'crown', 48, 'корона'),
+  item('cabin', 'ruler', 25, 'линейка', 'anchor'),
+  item('cabin', 'ball', 28, 'мяч', 'machine'),
+  item('cabin', 'teapot', 30, 'чайник', 'galley'),
+  item('cabin', 'key', 33, 'ключ', 'cabins'),
+  item('cabin', 'notebook', 36, 'блокнот', 'logbook'),
+  item('cabin', 'box', 39, 'коробка', 'parcel'),
+  item('cabin', 'sailboat', 42, 'модель яхты', 'jam'),
+  item('cabin', 'teddy', 45, 'мишка', 'feelings'),
+  item('cabin', 'kite', 48, 'воздушный змей', 'flight'),
+  item('cabin', 'drum', 50, 'барабан', 'race'),
+  item('cabin', 'guitar', 55, 'гитара', 'snake'),
+  item('cabin', 'camera', 60, 'фотоаппарат', 'crew'),
+  item('cabin', 'compass', 65, 'компас', 'mappuzzle'),
+  item('cabin', 'robot', 70, 'робот', 'shipyard'),
+  item('cabin', 'telescope', 80, 'подзорная труба', 'torpedo'),
+  item('cabin', 'swords', 90, 'сабли', 'range'),
+  item('cabin', 'globe', 100, 'глобус', 'voyage'),
 
-  item('dream', 'trophy', 60, 'кубок'),
-  item('dream', 'rocket', 70, 'ракета'),
-  item('dream', 'castle', 80, 'замок'),
-  item('dream', 'dragon', 90, 'дракон'),
-  item('dream', 'diamond', 100, 'алмаз'),
+  item('dream', 'crown', 120, 'корона'),
+  item('dream', 'trophy', 150, 'кубок'),
+  item('dream', 'rocket', 180, 'ракета'),
+  item('dream', 'castle', 200, 'замок'),
+  item('dream', 'dragon', 220, 'дракон'),
+  item('dream', 'diamond', 250, 'алмаз'),
 ];
 
 /** Coins, biggest first. */
@@ -109,6 +131,10 @@ export interface ShopSave {
   goal?: string;
   /** Parent prizes bought and not yet handed over, by prize id. */
   claimed: string[];
+  /** Cabin things improved past level 1, by id (2 or 3). */
+  levels: Record<string, number>;
+  /** Bonus stars from improved cabin things (games started from the cabin). */
+  bonus: number;
   /** Stars got for race/flight coins in the exchange, in total (they are money too). */
   swapped: number;
   /** The day (dayKey) of the last exchange and the stars got that day: the daily limit. */
@@ -116,7 +142,7 @@ export interface ShopSave {
   swapToday: number;
 }
 
-export const freshShop = (): ShopSave => ({ purse: emptyPurse(), spent: 0, owned: [], treats: {}, fed: {}, claimed: [], swapped: 0, swapToday: 0 });
+export const freshShop = (): ShopSave => ({ purse: emptyPurse(), spent: 0, owned: [], treats: {}, fed: {}, claimed: [], levels: {}, bonus: 0, swapped: 0, swapToday: 0 });
 
 const nat = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const counts = (v: unknown): Record<string, number> =>
@@ -134,14 +160,52 @@ export function parseShop(raw: unknown): ShopSave {
     fed: counts(s.fed),
     ...(typeof s.goal === 'string' ? { goal: s.goal } : {}),
     claimed: strings(s.claimed),
+    levels: Object.fromEntries(Object.entries(counts(s.levels)).map(([k, n]) => [k, Math.min(MAX_THING_LEVEL, n)]).filter(([, n]) => (n as number) >= 2)),
+    bonus: nat(s.bonus),
     swapped: nat(s.swapped),
     ...(typeof s.swapDay === 'string' ? { swapDay: s.swapDay } : {}),
     swapToday: nat(s.swapToday),
   };
 }
 
-/** Stars the child can spend: everything earned (games and the coin exchange) minus what was spent. */
-export const balanceOf = (earned: number, s: ShopSave) => Math.max(0, earned + s.swapped - s.spent);
+/** Stars the child can spend: everything earned (plus cabin bonuses and the coin exchange) minus what was spent. */
+export const balanceOf = (earned: number, s: ShopSave) => Math.max(0, earned + s.bonus + s.swapped - s.spent);
+
+// ---------- levels of cabin things ----------
+
+/**
+ * A cabin thing can be improved twice after buying (level 1 → 2 → 3). An
+ * improved thing shines in the cabin, and a game started from it gives bonus
+ * stars on finishing: +1 at level 2, +2 at level 3 (BOOST_RUNS games per visit).
+ * Improving costs 1.5× and 2.5× the price, so it pays back only after many
+ * games: a long goal for a child who already bought the whole cabin.
+ */
+export const MAX_THING_LEVEL = 3;
+export const BOOST_RUNS = 3;
+
+export const levelOf = (s: ShopSave, id: string) => (s.owned.includes(id) ? (s.levels[id] ?? 1) : 0);
+
+/** Bonus stars for one finished game started from a thing at this level. */
+export const boostOf = (level: number) => Math.max(0, Math.min(MAX_THING_LEVEL, level) - 1);
+
+const roundPrice = (n: number) => Math.min(MAX_PRIZE_PRICE, n <= 100 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10);
+
+/** What it costs to bring a cabin thing to `level` (2 or 3). */
+export const upgradePrice = (it: Item, level: number) => roundPrice(it.price * (level >= 3 ? 2.5 : 1.5));
+
+/**
+ * The item as the shop offers it now: a cabin thing already bought comes back
+ * as its next level, with the improvement price.
+ */
+export function offerOf(s: ShopSave, it: Item): Item & { level?: number } {
+  if (it.shelf !== 'cabin' || !s.owned.includes(it.id)) return it;
+  const next = levelOf(s, it.id) + 1;
+  if (next > MAX_THING_LEVEL) return { ...it, level: MAX_THING_LEVEL };
+  return { ...it, price: upgradePrice(it, next), level: next };
+}
+
+/** Adds bonus stars (a game started from an improved thing was finished). */
+export const addBonus = (s: ShopSave, n: number): ShopSave => ({ ...s, bonus: s.bonus + Math.max(0, Math.floor(n)) });
 
 /**
  * Makes the purse match the balance. New stars come in as the fewest coins;
@@ -201,6 +265,7 @@ export function buy(s: ShopSave, it: Item, tray: readonly Coin[]): { save: ShopS
   const next: ShopSave = { ...s, purse, spent: s.spent + it.price };
   if (it.shelf === 'treat') next.treats = { ...s.treats, [it.id]: (s.treats[it.id] ?? 0) + 1 };
   else if (it.shelf === 'prize') next.claimed = [...s.claimed, it.id];
+  else if (it.shelf === 'cabin' && s.owned.includes(it.id)) next.levels = { ...s.levels, [it.id]: Math.min(MAX_THING_LEVEL, levelOf(s, it.id) + 1) };
   else next.owned = [...new Set([...s.owned, it.id])];
   if (s.goal === it.id) delete next.goal;
   return { save: next, change: check.change };
@@ -212,8 +277,13 @@ export const feed = (s: ShopSave, who: string): ShopSave => ({ ...s, fed: { ...s
 /** The parent handed a prize over: it can be bought again. */
 export const handOver = (s: ShopSave, prizeId: string): ShopSave => ({ ...s, claimed: s.claimed.filter((id) => id !== prizeId) });
 
-/** Whether an item can still be bought (cabin things and dreams once, a prize until handed over). */
-export const forSale = (s: ShopSave, it: Item) => it.shelf === 'treat' || (it.shelf === 'prize' ? !s.claimed.includes(it.id) : !s.owned.includes(it.id));
+/**
+ * Whether an item can still be bought: treats always, a cabin thing until
+ * level 3, a dream once, a prize until handed over.
+ */
+export const forSale = (s: ShopSave, it: Item) =>
+  it.shelf === 'treat' ||
+  (it.shelf === 'prize' ? !s.claimed.includes(it.id) : it.shelf === 'cabin' ? levelOf(s, it.id) < MAX_THING_LEVEL : !s.owned.includes(it.id));
 
 /**
  * Three answers for "how much?" (change, or how much is missing): the right one
@@ -263,13 +333,15 @@ export const findItem = (id: string | undefined, prizes: readonly Prize[] = []) 
 
 /** Piggy bank: the goal, how much is there and how much is missing. */
 export function goalOf(s: ShopSave, balance: number, prizes: readonly Prize[] = []) {
-  const it = findItem(s.goal, prizes);
-  if (!it || !forSale(s, it)) return undefined;
+  const found = findItem(s.goal, prizes);
+  if (!found || !forSale(s, found)) return undefined;
+  const it = offerOf(s, found);
   return { item: it, have: Math.min(balance, it.price), missing: Math.max(0, it.price - balance) };
 }
 
-/** Whether a number has an English clip (en.n<price>): 0–49 and the tens up to 100. */
-export const englishNumber = (n: number) => Number.isInteger(n) && n >= 0 && (n <= 49 || (n <= 100 && n % 5 === 0));
+/** Whether a number has an English clip (en.n<price>): 0–49, fives up to 100, tens up to 250. */
+export const englishNumber = (n: number) =>
+  Number.isInteger(n) && n >= 0 && (n <= 49 || (n <= 100 && n % 5 === 0) || (n <= MAX_PRIZE_PRICE && n % 10 === 0));
 
 // ---------- the coin exchange (garage and hangar) ----------
 
