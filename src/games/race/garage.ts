@@ -4,6 +4,7 @@ import { voice } from '../../core/audio';
 import { button, FONT, H, W } from '../../scenes/ui';
 import type { Rng } from '../common/rng';
 import { goalLine, goalProgress, goalText, PLANES, planeLine } from '../flight/logic';
+import { runSwap } from './swap';
 import { CARS, carLine, MAX_NITRO, nextCar, nitroPrice, type Car, type Progress } from './logic';
 
 /** What the garage and the pit stop borrow from the race scene. */
@@ -201,6 +202,12 @@ export function runGarage(host: Host, run: number, air = false): Promise<void> {
       await host.talk(english('race.nitro'), host.ru('raccoon.race.nitro.yes'));
     };
     drawShop();
+    // coins → stars for Plombir's shop (multiplication by groups)
+    k(
+      button(sc, 300, 46, 'Обмен ★', () => {
+        void runSwap(host, air).then(() => drawShop());
+      }, { w: 230, h: 64, color: 0xe76f51 }),
+    );
     const p = host.progress();
     void host.talk(host.ru(air ? 'raccoon.sky.hangar' : 'raccoon.race.garage'), ...(p.coins >= 3 && p.nitro < MAX_NITRO ? [host.ru('raccoon.race.nitro')] : []));
     void run;

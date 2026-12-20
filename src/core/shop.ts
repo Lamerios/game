@@ -109,9 +109,14 @@ export interface ShopSave {
   goal?: string;
   /** Parent prizes bought and not yet handed over, by prize id. */
   claimed: string[];
+  /** Stars got for race/flight coins in the exchange, in total (they are money too). */
+  swapped: number;
+  /** The day (dayKey) of the last exchange and the stars got that day: the daily limit. */
+  swapDay?: string;
+  swapToday: number;
 }
 
-export const freshShop = (): ShopSave => ({ purse: emptyPurse(), spent: 0, owned: [], treats: {}, fed: {}, claimed: [] });
+export const freshShop = (): ShopSave => ({ purse: emptyPurse(), spent: 0, owned: [], treats: {}, fed: {}, claimed: [], swapped: 0, swapToday: 0 });
 
 const nat = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const counts = (v: unknown): Record<string, number> =>
@@ -129,11 +134,14 @@ export function parseShop(raw: unknown): ShopSave {
     fed: counts(s.fed),
     ...(typeof s.goal === 'string' ? { goal: s.goal } : {}),
     claimed: strings(s.claimed),
+    swapped: nat(s.swapped),
+    ...(typeof s.swapDay === 'string' ? { swapDay: s.swapDay } : {}),
+    swapToday: nat(s.swapToday),
   };
 }
 
-/** Stars the child can spend: everything earned minus what was spent. */
-export const balanceOf = (earned: number, s: ShopSave) => Math.max(0, earned - s.spent);
+/** Stars the child can spend: everything earned (games and the coin exchange) minus what was spent. */
+export const balanceOf = (earned: number, s: ShopSave) => Math.max(0, earned + s.swapped - s.spent);
 
 /**
  * Makes the purse match the balance. New stars come in as the fewest coins;
@@ -262,6 +270,41 @@ export function goalOf(s: ShopSave, balance: number, prizes: readonly Prize[] = 
 
 /** Whether a number has an English clip (en.n<price>): 0–49 and the tens up to 100. */
 export const englishNumber = (n: number) => Number.isInteger(n) && n >= 0 && (n <= 49 || (n <= 100 && n % 5 === 0));
+
+// ---------- the coin exchange (garage and hangar) ----------
+
+/**
+ * Race coins (garage) and flight coins (hangar) can be changed into stars.
+ * One star costs RATE coins, and the rate is different every day and in each
+ * place: the child counts groups — 3 stars at 4 coins is 4 + 4 + 4 = 3 × 4 —
+ * which is how multiplication starts. At most SWAP_DAILY stars a day so the
+ * shop prices (made for stars from games) still hold.
+ */
+export type SwapPlace = 'garage' | 'hangar';
+export const SWAP_RATES = [2, 3, 4, 5] as const;
+export const SWAP_DAILY = 10;
+/** Stars in one exchange: up to five groups fit on the screen. */
+export const SWAP_MAX = 5;
+
+/** Coins for one star today in this place (stable for the day, differs between places). */
+export function swapRate(day: string, place: SwapPlace): number {
+  let h = place === 'garage' ? 7 : 13;
+  for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return SWAP_RATES[h % SWAP_RATES.length]!;
+}
+
+/** Stars that can still be got for coins today. */
+export const swapLeft = (s: ShopSave, day: string) => Math.max(0, SWAP_DAILY - (s.swapDay === day ? s.swapToday : 0));
+
+/** The most stars the child can take now: coins, today's limit, the screen. */
+export const swapMax = (coins: number, rate: number, left: number) => Math.max(0, Math.min(SWAP_MAX, Math.floor(coins / rate), left));
+
+/** Records an exchange: `stars` more stars in the wallet (the coins are taken from the race/flight save by the caller). */
+export function swapStars(s: ShopSave, stars: number, day: string): ShopSave {
+  const n = nat(stars);
+  const today = s.swapDay === day ? s.swapToday : 0;
+  return { ...s, swapped: s.swapped + n, swapDay: day, swapToday: today + n };
+}
 
 // ---------- localStorage ----------
 
