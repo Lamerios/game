@@ -5,7 +5,7 @@ import { voice } from '../../core/audio';
 import { english, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { button, FONT, H, W } from '../../scenes/ui';
 import { beep, bell } from '../common/beep';
-import { goHome } from '../common/home';
+import { goHome, RETURN_TO } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
 import { copy, CUP_COLORS, CUP_PAINT, drop, MAX_LEVEL, nextLevel, planRounds, turn, type Board, type Cell, type Round, type Step } from './logic';
 
@@ -54,6 +54,12 @@ export class MachineScene extends Phaser.Scene {
     this.add.image(1110, 560, 'char-raccoon').setDisplaySize(200, 200);
     this.add.text(40, 40, `Машина Болтика · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', stroke: '#3d2b1f', strokeThickness: 6 }).setOrigin(0, 0.5);
     button(this, 1190, 40, 'Домой', () => this.leave(), { w: 160, h: 64, color: 0x6c757d });
+    // «Опыты Болтика»: ramps, levers, gears, pulleys and hydraulics (plan v1, P01–P07)
+    button(this, 1010, 40, 'Опыты', () => {
+      // «Домой» in the lab comes back here
+      this.registry.set(RETURN_TO, 'Machine');
+      this.scene.start('Lab');
+    }, { w: 170, h: 64, color: 0xb5651d });
     this.run = startRun('machine', { level: this.level });
     this.startLevel = this.level;
     this.events.once('shutdown', () => {

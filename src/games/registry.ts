@@ -229,6 +229,17 @@ export const GAMES: GameEntry[] = [
     icon: { key: 'menu-radio', url: `${BASE}snake/radio.webp` },
     isNew: true,
   },
+  {
+    // Opened from «Машина Болтика» (the «Опыты» button); hidden from the menu, still reachable by #lab.
+    id: 'lab',
+    scene: 'Lab',
+    title: 'Опыты Болтика',
+    subtitle: 'Рычаг, шестерни, блоки, гидравлика',
+    skills: ['cause', 'logic', 'english'],
+    color: 0xb5651d,
+    icon: { key: 'menu-machine', svg: MACHINE_ICON },
+    hidden: true,
+  },
 ];
 
 export const gameById = (id: string) => GAMES.find((g) => g.id === id);
