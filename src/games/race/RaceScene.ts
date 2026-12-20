@@ -3,6 +3,7 @@ import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
 import { recordWord } from '../../core/wordLog';
 import { levelLog, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
+import { numberTier, recordNumber } from '../../core/numberTier';
 import { english, ENGLISH, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import content from '../../../content/phrases.json';
 import type { GameState } from '../../game-state';
@@ -193,6 +194,8 @@ export class RaceScene extends Phaser.Scene {
   private asked: string[] = [];
   /** Booster answers in this race, for the smart level. */
   private boostRight = 0;
+  /** Digits of the booster comparisons now (core/numberTier): 0 small, 1 two-digit, 2 three-digit. */
+  private tier = 0;
   private boostTotal = 0;
   private nitroLeft = 0;
   private nitroBtn?: Phaser.GameObjects.Container;
@@ -798,6 +801,20 @@ export class RaceScene extends Phaser.Scene {
     if (this.lineCar) this.tweens.add({ targets: this.lineCar, x: this.lineX(this.linePos), duration: 260, ease: 'Quad.easeOut' });
   }
 
+  /** Count a comparison for the shared number tier; a new tier gets a word of praise. */
+  private async tierStep(right: boolean, ms: number): Promise<boolean> {
+    const change = recordNumber('compare', right, ms);
+    if (change === 0) return true;
+    this.tele?.event('number.tier', { skill: 'compare', from: this.tier, to: this.tier + change });
+    return change > 0 ? this.talk(this.ru('raccoon.race.boost.tierup')) : true;
+  }
+
+  /** «74 → +7»: every ten (hundred) of power is one step on the line. */
+  private async powerSteps(title: Phaser.GameObjects.Text, text: string): Promise<boolean> {
+    title.setText(text);
+    return this.talk(this.ru(this.tier >= 2 ? 'raccoon.race.boost.hundreds' : 'raccoon.race.boost.tens'));
+  }
+
   /**
    * Booster after rows 4, 8 and 11. The task grows with the track: pick the
    * bigger booster; two boosters at once (a sum); which pair gives more; or an
@@ -806,7 +823,8 @@ export class RaceScene extends Phaser.Scene {
    */
   private async booster(after: number, run: number): Promise<boolean> {
     const ok = () => run === this.run && this.sys.isActive();
-    const task: BoostTask = boosterTask(this.track.boost, after, this.linePos, this.rng);
+    this.tier = numberTier('compare');
+    const task: BoostTask = boosterTask(this.track.boost, after, this.linePos, this.rng, this.tier);
     const layer: Phaser.GameObjects.GameObject[] = [];
     const d = <T extends Phaser.GameObjects.GameObject>(o: T) => {
       (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(3200);
@@ -827,28 +845,42 @@ export class RaceScene extends Phaser.Scene {
     let v: number;
     const t0 = Date.now();
     if (task.kind === 'compare') {
-      title.setText('Бустер! Какой больше?');
+      title.setText(task.show ? 'Бустер! Какой мощнее?' : 'Бустер! Какой больше?');
       void this.talk(this.ru('raccoon.race.boost'));
-      const opts = this.rng() < 0.5 ? [task.a, task.b] : [task.b, task.a];
-      v = await choose(opts.map((x) => ({ label: `+${x}`, v: x, color: 0xe76f51 })), 430);
+      const show = task.show ?? [task.a, task.b];
+      const both = [{ big: show[0], steps: task.a }, { big: show[1], steps: task.b }];
+      const opts = this.rng() < 0.5 ? both : [both[1]!, both[0]!];
+      const pickd = await choose(opts.map((x) => ({ label: task.show ? String(x.big) : `+${x.big}`, v: x, color: 0xe76f51 })), 430);
       if (!ok()) return false;
-      const best = Math.max(task.a, task.b);
-      this.tele?.answer({ item: `boost-${task.a}-${task.b}`, correct: v === best, chosen: String(v), ms: Date.now() - t0, skill: 'compare' });
+      v = pickd.steps;
+      const best = Math.max(...show);
+      const right = pickd.big === best;
+      const ms = Date.now() - t0;
+      this.tele?.answer({ item: `boost-${show[0]}-${show[1]}`, correct: right, chosen: String(pickd.big), ms, skill: 'compare', tier: this.tier });
       this.boostTotal++;
-      if (v === best) this.boostRight++;
-      if (v !== best && !(await this.talk(this.ru('raccoon.race.boost.small')))) return false;
+      if (right) this.boostRight++;
+      if (!(await this.tierStep(right, ms))) return false;
+      if (!right && !(await this.talk(this.ru('raccoon.race.boost.small')))) return false;
+      if (task.show && !(await this.powerSteps(title, `${pickd.big} → +${v}`))) return false;
     } else if (task.kind === 'pairs') {
       title.setText('Какая пара бустеров даёт больше?');
       void this.talk(this.ru('raccoon.race.boost.pairs'));
       const sa = task.a[0] + task.a[1];
       const sb = task.b[0] + task.b[1];
-      const opts = this.rng() < 0.5 ? [task.a, task.b] : [task.b, task.a];
-      v = await choose(opts.map((x) => ({ label: `+${x[0]}  и  +${x[1]}`, v: x[0] + x[1], color: 0xe76f51, w: 300 })), 430);
+      const show = task.show ?? [task.a, task.b];
+      const both = [{ p: show[0], steps: sa }, { p: show[1], steps: sb }];
+      const opts = this.rng() < 0.5 ? both : [both[1]!, both[0]!];
+      const pickd = await choose(opts.map((x) => ({ label: `+${x.p[0]}  и  +${x.p[1]}`, v: x, color: 0xe76f51, w: task.show ? 360 : 300 })), 430);
       if (!ok()) return false;
-      this.tele?.answer({ item: `pairs-${task.a.join('+')}-${task.b.join('+')}`, correct: v === Math.max(sa, sb), chosen: String(v), ms: Date.now() - t0, skill: 'add_compare' });
+      v = pickd.steps;
+      const right = v === Math.max(sa, sb);
+      const ms = Date.now() - t0;
+      this.tele?.answer({ item: `pairs-${show[0].join('+')}-${show[1].join('+')}`, correct: right, chosen: String(pickd.p[0] + pickd.p[1]), ms, skill: 'add_compare', tier: this.tier });
       this.boostTotal++;
-      if (v === Math.max(sa, sb)) this.boostRight++;
-      if (v !== Math.max(sa, sb) && !(await this.talk(this.ru('raccoon.race.boost.small')))) return false;
+      if (right) this.boostRight++;
+      if (!(await this.tierStep(right, ms))) return false;
+      if (!right && !(await this.talk(this.ru('raccoon.race.boost.small')))) return false;
+      if (task.show && !(await this.powerSteps(title, `${pickd.p[0]} + ${pickd.p[1]} = ${pickd.p[0] + pickd.p[1]} → +${v}`))) return false;
     } else if (task.kind === 'sum') {
       v = task.a + task.b;
     } else {
