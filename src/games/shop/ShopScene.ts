@@ -6,9 +6,10 @@ import { totalStars } from '../../core/menuProgress';
 import { english, ENGLISH, free, phrase, type Utterance } from '../../core/phrases';
 import {
   allItems, balanceOf, buy, checkPay, COINS, englishNumber, feed, findItem, forSale, goalOf, levelOf, loadPrizes, loadShop, MAX_THING_LEVEL,
-  offerOf, options, reconcile, saveShop, traySum, type Coin, type Item, type Prize, type ShopSave, type Shelf,
+  offerOf, options, reconcile, sameShop, saveShop, traySum, type Coin, type Item, type Prize, type ShopSave, type Shelf,
 } from '../../core/shop';
 import { loadMenuProgress } from '../../scenes/MenuScene';
+import { repairShop } from './repair';
 import { button, FONT, H, W } from '../../scenes/ui';
 import { beep, bell } from '../common/beep';
 import { goHome } from '../common/home';
@@ -126,9 +127,13 @@ export class ShopScene extends Phaser.Scene {
     if (!this.sys.isActive()) return;
     this.earned = totalStars(map);
     this.prizes = loadPrizes();
-    const { save, arrived } = reconcile(loadShop(), this.earned);
+    await repairShop();
+    if (!this.sys.isActive()) return;
+    const loaded = loadShop();
+    const { save, arrived } = reconcile(loaded, this.earned);
     this.save = save;
-    saveShop(save);
+    // Only a real change is written: a rewrite of the same save would look newer than another device's purchases.
+    if (!sameShop(loaded, save)) saveShop(save);
     this.run = startRun('shop', { balance: this.balance, arrived });
     this.drawWallet();
     this.drawTabs();

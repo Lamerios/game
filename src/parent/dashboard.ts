@@ -462,7 +462,7 @@ export function openDashboard(state: GameState, onChange: () => void) {
     }
     if (el.dataset.prizeGive !== undefined) {
       saveShop(handOver(loadShop(), el.dataset.prizeGive));
-      track('parent', 'prize.given');
+      track('parent', 'prize.given', { prize: el.dataset.prizeGive });
       toast('Отмечено: приз выдан');
       return render();
     }

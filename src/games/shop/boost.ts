@@ -1,4 +1,4 @@
-import { analytics, type GameEvent } from '../../core/analytics';
+import { analytics, track, type GameEvent } from '../../core/analytics';
 import { addBonus, boostOf, BOOST_RUNS, loadShop, saveShop } from '../../core/shop';
 
 /**
@@ -24,6 +24,8 @@ function onEvent(e: GameEvent) {
   p.left--;
   p.got += p.per;
   saveShop(addBonus(loadShop(), p.per));
+  // In the log too, so the bonus survives sync (games/shop/repair).
+  track('shop', 'shop.bonus', { n: p.per, item: p.item });
 }
 
 /** A game starts from a cabin thing at `level`. */
