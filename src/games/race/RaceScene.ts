@@ -7,6 +7,7 @@ import { english, ENGLISH, phrase, type PhraseId, type Utterance } from '../../c
 import content from '../../../content/phrases.json';
 import type { GameState } from '../../game-state';
 import { button, FONT, H, W } from '../../scenes/ui';
+import { goHome } from '../common/home';
 import { mulberry32, pick, shuffle, type Rng } from '../common/rng';
 import { COLORS, numberOf, PICTURES } from '../snake/logic';
 import {
@@ -415,7 +416,7 @@ export class RaceScene extends Phaser.Scene {
     this.keep(
       this.add.text(W / 2, 46, 'Гонка слов', { fontFamily: FONT, fontSize: '58px', color: '#ffd166', fontStyle: 'bold', stroke: '#14213d', strokeThickness: 10 }).setOrigin(0.5),
     );
-    this.keep(button(this, 1170, 46, 'Домой', () => this.scene.start('Menu'), { w: 170, h: 64, color: 0x6c757d }));
+    this.keep(button(this, 1170, 46, 'Домой', () => goHome(this), { w: 170, h: 64, color: 0x6c757d }));
     this.raccoon = this.keep(this.add.image(80, 70, 'char-raccoon').setDisplaySize(130, 130));
     this.subtitle = this.keep(
       this.add
@@ -545,7 +546,7 @@ export class RaceScene extends Phaser.Scene {
       this.tweens.add({ targets: cl, x: cl.x - 260, duration: 50000 + i * 7000, repeat: -1, onRepeat: () => (cl.x = W + 150) });
     }
     this.keep(this.add.text(W / 2, 46, 'Полёт слов', { fontFamily: FONT, fontSize: '58px', color: '#ffd166', fontStyle: 'bold', stroke: '#14213d', strokeThickness: 10 }).setOrigin(0.5));
-    this.keep(button(this, 1170, 46, 'Домой', () => this.scene.start('Menu'), { w: 170, h: 64, color: 0x6c757d }));
+    this.keep(button(this, 1170, 46, 'Домой', () => goHome(this), { w: 170, h: 64, color: 0x6c757d }));
     this.raccoon = this.keep(this.add.image(80, 70, 'char-raccoon').setDisplaySize(130, 130));
     this.subtitle = this.keep(
       this.add
@@ -743,7 +744,7 @@ export class RaceScene extends Phaser.Scene {
         .setDepth(3400)
         .setVisible(false),
     );
-    this.keep(button(this, 1180, 42, 'Домой', () => this.scene.start('Menu'), { w: 170, h: 64, color: 0x6c757d }).setDepth(3001));
+    this.keep(button(this, 1180, 42, 'Домой', () => goHome(this), { w: 170, h: 64, color: 0x6c757d }).setDepth(3001));
     const listen = this.keep(button(this, 990, 42, '      Ещё', () => this.repeatCue(), { w: 180, h: 64, color: 0x2a9d8f }).setDepth(3001));
     const icon = this.add.graphics({ x: -52, y: 0 });
     icon.fillStyle(0xffffff).fillRect(-18, -9, 11, 18).fillTriangle(-8, -9, 8, -22, 8, 22).fillTriangle(-8, 9, 8, -22, 8, 22);
@@ -1680,7 +1681,7 @@ export class RaceScene extends Phaser.Scene {
     }
     d(button(this, W / 2 - 330, 640, 'Ещё раз', () => this.startRace(this.trackIdx), { w: 280, h: 96, color: 0xe63946 }));
     d(button(this, W / 2, 640, this.sky ? 'Маршруты' : 'Трассы', () => this.showMenu(), { w: 280, h: 96, color: 0x277da1 }));
-    d(button(this, W / 2 + 330, 640, 'Домой', () => this.scene.start('Menu'), { w: 280, h: 96, color: 0x6c757d }));
+    d(button(this, W / 2 + 330, 640, 'Домой', () => goHome(this), { w: 280, h: 96, color: 0x6c757d }));
     const lines: Utterance[] = [this.ru(`raccoon.race.finish.${stars}`)];
     if (prize) lines.push(this.ru(this.sky ? 'raccoon.sky.newplane' : 'raccoon.race.newcar'), english(prize.line));
     if (practice && flawless && !this.sky) lines.push(this.ru('raccoon.race.practice.car'));
