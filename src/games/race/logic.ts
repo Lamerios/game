@@ -1,6 +1,7 @@
 import { COLORS, NUMBERS, PICTURES, type Word } from '../snake/logic';
 import { int, pick, shuffle, type Rng } from '../common/rng';
 import type { GameEvent } from '../../core/analytics';
+import { bigPair, tierUnit } from '../../core/numberTier';
 
 /**
  * «Гонка слов»: rules without Phaser, so they can be tested.
@@ -391,12 +392,16 @@ export const LINE_MAX = 50;
 export const BOOST_AFTER: readonly number[] = [2, 5, 7];
 
 export type BoostTask =
-  /** Two boosters, take the bigger; then where do we land. */
-  | { kind: 'compare'; a: number; b: number; right: number }
+  /**
+   * Two boosters, take the bigger; then where do we land. With `show` the
+   * boosters carry two- or three-digit "power" numbers (see core/numberTier):
+   * every ten (hundred) of power is one step, so 74 drives 7 steps.
+   */
+  | { kind: 'compare'; a: number; b: number; right: number; show?: [number, number] }
   /** Both boosters one after another: pos + a + b. */
   | { kind: 'sum'; a: number; b: number; right: number }
   /** Which pair gives more: a1+a2 or b1+b2; then land. */
-  | { kind: 'pairs'; a: [number, number]; b: [number, number]; right: number }
+  | { kind: 'pairs'; a: [number, number]; b: [number, number]; right: number; show?: [[number, number], [number, number]] }
   /** An oil puddle (headwind): pos − a. */
   | { kind: 'minus'; a: number; right: number };
 
@@ -407,19 +412,23 @@ const two = (rng: Rng, lo: number, hi: number): [number, number] => {
   return [a, b];
 };
 
-/** The booster task after row `after` on a track of difficulty `level`, starting from `pos`. */
-export function boosterTask(level: number, after: number, pos: number, rng: Rng): BoostTask {
+/**
+ * The booster task after row `after` on a track of difficulty `level`, starting
+ * from `pos`. `tier` (core/numberTier) makes the comparisons two- or
+ * three-digit once comparing small numbers is easy; the steps stay small.
+ */
+export function boosterTask(level: number, after: number, pos: number, rng: Rng, tier = 0): BoostTask {
   const k = BOOST_AFTER.indexOf(after);
   const land = (v: number) => Math.max(0, Math.min(LINE_MAX, pos + v));
-  if (level === 0) {
-    const [a, b] = two(rng, 2, k === 0 ? 4 : 6);
-    return { kind: 'compare', a, b, right: land(Math.max(a, b)) };
-  }
+  const compare = (lo: number, hi: number): BoostTask => {
+    const [a, c] = two(rng, lo, hi);
+    // same tens (43 vs 47) are the tricky comparisons worth practising
+    const b = tier > 0 && rng() < 0.3 ? a : c;
+    return { kind: 'compare', a, b, right: land(Math.max(a, b)), ...(tier > 0 ? { show: bigPair(a, b, tier, rng) } : {}) };
+  };
+  if (level === 0) return compare(2, k === 0 ? 4 : 6);
   if (level === 1) {
-    if (k < 2) {
-      const [a, b] = two(rng, 3, 9);
-      return { kind: 'compare', a, b, right: land(Math.max(a, b)) };
-    }
+    if (k < 2) return compare(3, 9);
     const a = int(rng, 2, 4);
     const b = int(rng, 2, 4);
     return { kind: 'sum', a, b, right: land(a + b) };
@@ -444,7 +453,17 @@ export function boosterTask(level: number, after: number, pos: number, rng: Rng)
     x = [int(rng, 1, 6), int(rng, 1, 6)];
     y = [int(rng, 1, 6), int(rng, 1, 6)];
   } while (x[0] + x[1] === y[0] + y[1]);
-  return { kind: 'pairs', a: x, b: y, right: land(Math.max(x[0] + x[1], y[0] + y[1])) };
+  const u = tierUnit(tier);
+  return {
+    kind: 'pairs', a: x, b: y, right: land(Math.max(x[0] + x[1], y[0] + y[1])),
+    ...(u > 1 ? { show: [[x[0] * u, x[1] * u], [y[0] * u, y[1] * u]] as [[number, number], [number, number]] } : {}),
+  };
+}
+
+/** Which of the compare boosters is right: the bigger power when shown, else the bigger step. */
+export function compareBest(t: Extract<BoostTask, { kind: 'compare' }>): 'a' | 'b' {
+  const [x, y] = t.show ?? [t.a, t.b];
+  return x > y ? 'a' : 'b';
 }
 
 /** The steps a booster really moves the car (what the child chose may differ for compare). */

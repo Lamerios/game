@@ -7,6 +7,7 @@ import { GAMES, SKILL_LABEL, gameById } from '../games/registry';
 import { WORDS } from '../games/snake/logic';
 import { firstTries, loadStats } from '../core/wordStats';
 import { LEARNT_BOX, summary as wordSummary } from '../core/wordLog';
+import { numberTier, TIER_NAMES } from '../core/numberTier';
 import { grantMoreTime, PLAY_LIMITS, playLimit, setPlayLimit, sittingMinutes } from '../core/playTime';
 import { normalizeCode, prettyCode } from '../core/sync/merge';
 import { balanceOf, findItem, handOver, loadPrizes, loadShop, MAX_PRIZE_PRICE, savePrizes, saveShop, type Prize } from '../core/shop';
@@ -110,7 +111,7 @@ function readLocal<T>(key: string): T | undefined {
 }
 
 /** Game data that lives in localStorage (per-game progress), included in the export. */
-const LOCAL_KEYS = ['snake-words', 'english-words', 'word-log', 'parcel-progress', 'parcel-route-level', 'race-progress', 'flight-progress', 'menu-opened', 'yunga-smart-level', 'yunga-progress', 'yunga-sitting', 'yunga-play-limit', 'yunga-daily', 'yunga-week', 'yunga-shop', 'yunga-shop-prizes'];
+const LOCAL_KEYS = ['snake-words', 'english-words', 'word-log', 'parcel-progress', 'parcel-route-level', 'race-progress', 'flight-progress', 'menu-opened', 'yunga-smart-level', 'yunga-progress', 'yunga-sitting', 'yunga-play-limit', 'yunga-daily', 'yunga-week', 'yunga-shop', 'yunga-shop-prizes', 'yunga-number-tier'];
 
 export function openDashboard(state: GameState, onChange: () => void) {
   if (document.querySelector('.pd')) return;
@@ -214,6 +215,7 @@ export function openDashboard(state: GameState, onChange: () => void) {
         <div class="kpi"><b>${w.learnt} из ${w.met}</b><span>английских слов выучено (дожили до ${LEARNT_BOX}-й ступени повторения)</span></div>
         <div class="kpi"><b>${w.due}</b><span>слов ждут повторения сегодня</span></div>
         <div class="kpi"><b style="color:${t.longSittings > t.sittings / 3 ? '#f77f00' : '#14213d'}">${t.sittings ? `${minutes(t.sittingMedianMs ?? 0)} мин` : '—'}</b><span>обычный подход без перерыва · длинных (> 30 мин): ${t.longSittings} из ${t.sittings}</span></div>
+        <div class="kpi"><b>${TIER_NAMES[numberTier('compare')]}</b><span>числа в сравнениях («какой бустер больше?»): растут сами, когда сравнивать легко</span></div>
         <div class="kpi"><b>${t.runs - t.peeks ? `${pct(t.abandoned, t.runs - t.peeks)}%` : '—'}</b><span>начатых игр брошено (только заглянул: ${t.peeks})</span></div>
       </div>
       <section><h2>Что заметно</h2>${r.signals.length ? r.signals.map((s) => `<div class="sig ${s.level}">${esc(s.text)}</div>`).join('') : '<p class="muted">Пока мало данных: сигналы появятся после нескольких игр.</p>'}</section>
