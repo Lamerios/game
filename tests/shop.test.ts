@@ -3,6 +3,7 @@ import {
   buy, CATALOG, checkPay, coinsFor, englishNumber, extraCoin, feed, forSale, freshShop, goalOf, handOver, options, parsePrizes,
   parseShop, prizeItem, purseSum, reconcile, MAX_PRIZE_PRICE, STARS_PER_PLAY_DAY, type Coin,
   addBonus, balanceOf, boostOf, levelOf, offerOf, upgradePrice,
+  swapLeft, swapMax, swapRate, swapStars, SWAP_DAILY, SWAP_MAX, SWAP_RATES,
 } from '../src/core/shop';
 import { mulberry32 } from '../src/games/common/rng';
 import { progressFromEvents, totalStars } from '../src/core/menuProgress';
@@ -190,3 +191,47 @@ describe('shop', () => {
   });
 });
 
+describe('coin exchange', () => {
+  it('rate is 2–5, stable for the day, can differ between garage and hangar', () => {
+    const days = Array.from({ length: 60 }, (_, i) => `2026-12-${String((i % 28) + 1).padStart(2, '0')}`);
+    for (const d of days) {
+      expect(SWAP_RATES).toContain(swapRate(d, 'garage'));
+      expect(swapRate(d, 'garage')).toBe(swapRate(d, 'garage'));
+    }
+    expect(days.some((d) => swapRate(d, 'garage') !== swapRate(d, 'hangar'))).toBe(true);
+    expect(new Set(days.map((d) => swapRate(d, 'hangar'))).size).toBeGreaterThan(2);
+  });
+
+  it('stars from coins go into the balance and count toward the daily limit', () => {
+    let s = freshShop();
+    expect(swapLeft(s, '2026-12-20')).toBe(SWAP_DAILY);
+    s = swapStars(s, 3, '2026-12-20');
+    expect(balanceOf(5, s)).toBe(8);
+    expect(swapLeft(s, '2026-12-20')).toBe(SWAP_DAILY - 3);
+    s = swapStars(s, 2, '2026-12-20');
+    expect(swapLeft(s, '2026-12-20')).toBe(SWAP_DAILY - 5);
+    // a new day starts the limit again, the total stays
+    expect(swapLeft(s, '2026-12-21')).toBe(SWAP_DAILY);
+    s = swapStars(s, 4, '2026-12-21');
+    expect(s.swapped).toBe(9);
+    expect(s.swapToday).toBe(4);
+    expect(parseShop(JSON.parse(JSON.stringify(s)))).toEqual(s);
+    // the purse gets the new stars as coins
+    expect(reconcile(freshShop(), 0).arrived).toBe(0);
+    expect(reconcile(s, 1).arrived).toBe(10);
+  });
+
+  it('max stars: coins, limit and five bags', () => {
+    expect(swapMax(0, 3, 10)).toBe(0);
+    expect(swapMax(11, 3, 10)).toBe(3);
+    expect(swapMax(100, 2, 10)).toBe(SWAP_MAX);
+    expect(swapMax(100, 2, 2)).toBe(2);
+  });
+
+  it('old saves without the exchange parse to zero', () => {
+    const s = parseShop({ spent: 4 });
+    expect(s.swapped).toBe(0);
+    expect(s.swapToday).toBe(0);
+    expect(balanceOf(10, s)).toBe(6);
+  });
+});

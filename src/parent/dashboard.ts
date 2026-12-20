@@ -387,7 +387,7 @@ export function openDashboard(state: GameState, onChange: () => void) {
     const claimed = shop.claimed.map((id) => prizes.find((p) => p.id === id)).filter((p): p is Prize => !!p);
     return `<section><h2>Лавка Пломбира (звёзды)</h2>
       <p>Звёзды из игр — деньги лавки. Ребёнок платит монетами 10, 5 и 1 и сам считает сдачу; если не хватает, считает, сколько ещё накопить, и вещь попадает в копилку.</p>
-      <p>Заработано: <b>${earned}</b> ★ · потрачено: <b>${shop.spent}</b> ★ · в кошельке: <b>${balanceOf(earned, shop)}</b> ★${goal ? ` · копит на: <b>${esc(goal.ru)}</b> (${goal.price} ★)` : ''}</p>
+      <p>Заработано: <b>${earned}</b> ★${shop.swapped ? ` · из монет гонки и полётов: <b>${shop.swapped}</b> ★` : ''} · потрачено: <b>${shop.spent}</b> ★ · в кошельке: <b>${balanceOf(earned, shop)}</b> ★${goal ? ` · копит на: <b>${esc(goal.ru)}</b> (${goal.price} ★)` : ''}</p>
       <p class="muted">Вещей в каюте: ${shop.owned.length}, угощений команде: ${fed}.</p>
       ${claimed.length ? `<p><b>Куплено, нужно выдать:</b></p>${claimed.map((p) => `<div class="row"><span>🎁 ${esc(p.name)} (${p.price} ★)</span> <button data-prize-give="${esc(p.id)}">Выдал(а)</button></div>`).join('')}` : ''}
       <p><b>Призы от родителей</b> — настоящие награды, на которые ребёнок копит звёзды (поход в кино, новая книжка). Появляются в лавке на полке «Призы».</p>
