@@ -73,7 +73,8 @@ jobs:
         if: steps.key.outputs.ok == 'true' && steps.needs.outputs.kokoro != '0'
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q espeak-ng ffmpeg
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          # torch 2.16 (2026-12-17) dropped torch.jit.script, which spaCy curated-transformers (via kokoro/misaki) still uses.
+          pip install -q "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install -q "kokoro>=0.9.4" soundfile
       - run: npm run tts
         if: steps.key.outputs.ok == 'true'
