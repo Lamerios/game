@@ -378,6 +378,120 @@ export function swapStars(s: ShopSave, stars: number, day: string): ShopSave {
   return { ...s, swapped: s.swapped + n, swapDay: day, swapToday: today + n };
 }
 
+// ---------- the shop rebuilt from the event log (sync between devices) ----------
+
+/**
+ * The shop save is one localStorage key, and sync keeps the newest write of a
+ * key. So a phone that opened the shop with an old or empty save could replace
+ * the purchases made on the laptop, while the stars earned on both devices
+ * (counted from the event log, which sync joins) were all there: lots of stars
+ * and an empty cabin (2026-12-20).
+ *
+ * Every purchase, exchange, bonus and treat given is also an event, and the
+ * event logs of all devices are joined by sync. So the save is brought up to
+ * what the log says: never less spent, owned, improved, exchanged than the log
+ * shows. The save can still hold more (events trimmed, made before the event
+ * existed), so each number is the bigger of the two.
+ */
+export interface ShopLedger {
+  spent: number;
+  owned: string[];
+  treats: Record<string, number>;
+  levels: Record<string, number>;
+  fed: Record<string, number>;
+  bonus: number;
+  swapped: number;
+  /** Stars got in the exchange, by day. */
+  swapDays: Record<string, number>;
+  /** Parent prizes the log is sure about: id → still claimed (bought and not handed over). */
+  prizes: Record<string, boolean>;
+}
+
+interface LedgerEvent {
+  ts: number;
+  game: string;
+  type: string;
+  data?: Record<string, unknown>;
+}
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+export function ledgerFromEvents(events: readonly LedgerEvent[], day: (ts: number) => string): ShopLedger {
+  const out: ShopLedger = { spent: 0, owned: [], treats: {}, levels: {}, fed: {}, bonus: 0, swapped: 0, swapDays: {}, prizes: {} };
+  const sorted = [...events].sort((a, b) => a.ts - b.ts);
+  const cabin: Record<string, number> = {};
+  const owned = new Set<string>();
+  // Hand-overs logged before they carried the prize id: prize buys before the last of them are not known for sure.
+  let blind = 0;
+  for (const e of sorted) if (e.type === 'prize.given' && typeof e.data?.prize !== 'string') blind = e.ts;
+  const prizeCount: Record<string, number> = {};
+  for (const e of sorted) {
+    const d = e.data ?? {};
+    if (e.type === 'shop.buy' && typeof d.item === 'string') {
+      out.spent += Math.floor(num(d.price));
+      const it = CATALOG.find((i) => i.id === d.item);
+      if (it?.shelf === 'treat') out.treats[it.id] = (out.treats[it.id] ?? 0) + 1;
+      else if (it?.shelf === 'cabin') {
+        cabin[it.id] = (cabin[it.id] ?? 0) + 1;
+        owned.add(it.id);
+      } else if (it) owned.add(it.id);
+      else if (e.ts > blind) prizeCount[d.item] = (prizeCount[d.item] ?? 0) + 1;
+    } else if (e.type === 'prize.given' && typeof d.prize === 'string' && e.ts > blind) {
+      prizeCount[d.prize] = (prizeCount[d.prize] ?? 0) - 1;
+    } else if (e.type === 'swap.done') {
+      const n = Math.floor(num(d.stars));
+      out.swapped += n;
+      const k = day(e.ts);
+      out.swapDays[k] = (out.swapDays[k] ?? 0) + n;
+    } else if (e.type === 'shop.bonus') {
+      out.bonus += Math.floor(num(d.n));
+    } else if (e.game === 'shop' && e.type === 'feed' && typeof d.who === 'string') {
+      out.fed[d.who] = (out.fed[d.who] ?? 0) + 1;
+    }
+  }
+  out.owned = [...owned];
+  for (const [id, n] of Object.entries(cabin)) if (n >= 2) out.levels[id] = Math.min(MAX_THING_LEVEL, n);
+  for (const [id, n] of Object.entries(prizeCount)) out.prizes[id] = n > 0;
+  return out;
+}
+
+const maxCounts = (a: Record<string, number>, b: Record<string, number>) => {
+  const out = { ...a };
+  for (const [k, n] of Object.entries(b)) out[k] = Math.max(out[k] ?? 0, n);
+  return out;
+};
+
+/** The save brought up to the log (see ShopLedger). The purse is recounted later by reconcile. */
+export function mergeLedger(s: ShopSave, l: ShopLedger): ShopSave {
+  const owned = [...new Set([...s.owned, ...l.owned])];
+  const claimed = [...new Set([...s.claimed.filter((id) => l.prizes[id] !== false), ...Object.keys(l.prizes).filter((id) => l.prizes[id])])];
+  const days = Object.keys(l.swapDays).sort();
+  const lastDay = days[days.length - 1];
+  let swapDay = s.swapDay;
+  let swapToday = s.swapToday;
+  if (lastDay && (!swapDay || lastDay > swapDay)) {
+    swapDay = lastDay;
+    swapToday = l.swapDays[lastDay]!;
+  } else if (swapDay && l.swapDays[swapDay] !== undefined) swapToday = Math.max(swapToday, l.swapDays[swapDay]!);
+  const next: ShopSave = {
+    ...s,
+    spent: Math.max(s.spent, l.spent),
+    owned,
+    treats: maxCounts(s.treats, l.treats),
+    fed: maxCounts(s.fed, l.fed),
+    claimed,
+    levels: maxCounts(s.levels, l.levels),
+    bonus: Math.max(s.bonus, l.bonus),
+    swapped: Math.max(s.swapped, l.swapped),
+    swapToday,
+    ...(swapDay ? { swapDay } : {}),
+  };
+  return next;
+}
+
+/** Whether two saves differ in anything that matters (the purse is recounted anyway). */
+export const sameShop = (a: ShopSave, b: ShopSave) => JSON.stringify(a) === JSON.stringify(b);
+
 // ---------- localStorage ----------
 
 function store(): globalThis.Storage | undefined {

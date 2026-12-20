@@ -6,6 +6,7 @@ import { setChildName } from '../core/phrases';
 import { onSynced, startSync, syncedProfile } from '../core/sync/sync';
 import { gameByHash } from '../games/registry';
 import { repairRaceSave } from '../games/race/repair';
+import { repairShop } from '../games/shop/repair';
 import { button, FONT, H, W } from './ui';
 
 /** Loads art and state, then opens the main menu (or the game named in the #hash). */
@@ -27,7 +28,10 @@ export class BootScene extends Phaser.Scene {
     const [state] = await Promise.all([startSync().then(() => GameState.load()), voice.init()]);
     this.registry.set('state', state);
     void repairRaceSave();
+    // Purchases from the other devices (the shop save is one key; the event log has every purchase).
+    await repairShop();
     onSynced((r) => {
+      if (r.plan && (r.plan.events.length || 'yunga-shop' in r.plan.local)) void repairShop();
       const p = syncedProfile(r);
       if (!p) return;
       state.profile = p;
