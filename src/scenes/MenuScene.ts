@@ -18,6 +18,7 @@ import { lastWarmup, needsWarmup, readWeek, WEEK_COINS, WEEK_GOAL, weekGame, wee
 import { chooseOneMore, currentRest, REST_COINS, sinceLastPlay, BREAK_MS, takeRest } from '../core/playTime';
 import { addCoins } from '../core/treasure';
 import { balanceOf, goalOf, loadPrizes, loadShop } from '../core/shop';
+import { RETURN_TO } from '../games/common/home';
 import { readWordLog } from '../core/wordLog';
 import { WARMUP_POOL } from './DailyScene';
 import { button, FONT, H, W } from './ui';
@@ -139,6 +140,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    // Back on the menu: "Домой" in the next game goes here again, not to the cabin.
+    this.registry.remove(RETURN_TO);
     const state = this.registry.get('state') as GameState;
     // Back home from a game ("Домой"): whatever was running ends as left in the middle.
     analytics.abandonAll('home');
@@ -484,7 +487,10 @@ export class MenuScene extends Phaser.Scene {
   private drawTotal(map: ProgressMap) {
     const shop = loadShop();
     const total = balanceOf(totalStars(map), shop);
-    const seen = (this.registry.get('menu-stars') as number | undefined) ?? total;
+    // `seen` is what the counter showed last time: new stars fly in from it.
+    // After the shop the wallet is smaller, so the counter starts at the new
+    // balance instead of the old, bigger number.
+    const seen = Math.min((this.registry.get('menu-stars') as number | undefined) ?? total, total);
     this.registry.set('menu-stars', total);
     const x = W - 128;
     const y = 58;
@@ -514,6 +520,25 @@ export class MenuScene extends Phaser.Scene {
     btn.setSize(200, 52).setInteractive({ useHandCursor: true });
     btn.on('pointerup', () => this.openShop('button'));
     if (ready) this.tweens.add({ targets: btn, scale: 1.08, yoyo: true, repeat: -1, duration: 520 });
+
+    // The captain's cabin: the things bought, each opens its game.
+    const cy = sy + 62;
+    const cab = this.add.container(x, cy);
+    const cg = this.add.graphics();
+    cg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
+    cg.fillStyle(0x1b4965).fillRoundedRect(-100, -26, 200, 52, 26);
+    cg.lineStyle(4, 0xffd166).strokeRoundedRect(-100, -26, 200, 52, 26);
+    cab.add([cg, this.add.text(0, 0, '🛏 Моя каюта', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
+    cab.setSize(200, 52).setInteractive({ useHandCursor: true });
+    cab.on('pointerup', () => this.openCabin());
+  }
+
+  private openCabin() {
+    if (this.leaving || this.resting) return;
+    this.leaving = true;
+    track('menu', 'menu.cabin', {});
+    voice.stop();
+    this.scene.start('Cabin');
   }
 
   /** Whether the piggy-bank goal can be bought now (Rumb says so on the menu). */

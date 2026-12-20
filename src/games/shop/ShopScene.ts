@@ -5,8 +5,8 @@ import { voice } from '../../core/audio';
 import { totalStars } from '../../core/menuProgress';
 import { english, ENGLISH, free, phrase, type Utterance } from '../../core/phrases';
 import {
-  allItems, balanceOf, buy, checkPay, COINS, englishNumber, feed, forSale, goalOf, loadPrizes, loadShop, options,
-  reconcile, saveShop, traySum, type Coin, type Item, type Prize, type ShopSave, type Shelf,
+  allItems, balanceOf, buy, checkPay, COINS, englishNumber, feed, findItem, forSale, goalOf, levelOf, loadPrizes, loadShop, MAX_THING_LEVEL,
+  offerOf, options, reconcile, saveShop, traySum, type Coin, type Item, type Prize, type ShopSave, type Shelf,
 } from '../../core/shop';
 import { loadMenuProgress } from '../../scenes/MenuScene';
 import { button, FONT, H, W } from '../../scenes/ui';
@@ -73,9 +73,15 @@ export class ShopScene extends Phaser.Scene {
   private payButtons: Phaser.GameObjects.Container[] = [];
   /** Plombir already pointed at an extra coin on this counter. */
   private extraTold = false;
+  /** A thing to open right away (the child tapped it in the cabin). */
+  private wanted?: string;
 
   constructor() {
     super('Shop');
+  }
+
+  init(data?: { item?: string }) {
+    this.wanted = data?.item;
   }
 
   preload() {
@@ -128,8 +134,14 @@ export class ShopScene extends Phaser.Scene {
     this.drawTabs();
     this.drawPurse();
     this.drawGoal();
-    this.showShelf(this.goal()?.item.shelf ?? 'treat');
+    const wanted = findItem(this.wanted, this.prizes);
+    this.wanted = undefined;
+    this.showShelf(wanted?.shelf ?? this.goal()?.item.shelf ?? 'treat');
     this.mode = 'shelf';
+    if (wanted && forSale(this.save, wanted)) {
+      void this.pick(offerOf(this.save, wanted));
+      return;
+    }
     if (this.balance === 0) void this.talk(phrase('walrus.shop.nomoney'));
     else if (this.goal() && this.goal()!.missing === 0) void this.talk(phrase('walrus.shop.goal.ready'));
     else void this.talk(phrase('walrus.shop.hello'));
@@ -169,7 +181,8 @@ export class ShopScene extends Phaser.Scene {
     const out: Utterance[] = [];
     if (it.shelf !== 'prize' && ENGLISH[it.id]) out.push(english(it.id));
     else out.push(free(it.ru));
-    out.push(phrase('walrus.shop.price', { n: it.price }));
+    const upgrade = it.shelf === 'cabin' && this.save.owned.includes(it.id);
+    out.push(phrase(upgrade ? 'walrus.shop.upgrade.price' : 'walrus.shop.price', { n: it.price }));
     if (englishNumber(it.price)) out.push(english(`n${it.price}`));
     return out;
   }
@@ -233,7 +246,7 @@ export class ShopScene extends Phaser.Scene {
     this.tabs.forEach((t) => t.destroy());
     this.tabs = [];
     const shelves = SHELVES.filter((s) => s.shelf !== 'prize' || this.prizes.length > 0);
-    const all = [...shelves.map((s) => ({ ...s, act: () => this.showShelf(s.shelf) })), { shelf: 'room' as const, label: 'Моя каюта', color: 0x1b4965, act: () => this.showCabin() }];
+    const all = [...shelves.map((s) => ({ ...s, act: () => this.showShelf(s.shelf) })), { shelf: 'room' as const, label: 'Моя каюта', color: 0x1b4965, act: () => this.goCabin() }];
     all.forEach((s, i) => {
       const t = button(this, 110 + i * 205, 118, s.label, () => this.mode === 'shelf' && s.act(), { w: 195, h: 64, color: s.color });
       (t.list[1] as Phaser.GameObjects.Text).setFontSize(26);
@@ -266,12 +279,17 @@ export class ShopScene extends Phaser.Scene {
     this.shelf = shelf;
     this.clearShelf();
     this.markTab(shelf);
-    const items = allItems(this.prizes).filter((i) => i.shelf === shelf);
-    const cols = 6;
+    const items = allItems(this.prizes)
+      .filter((i) => i.shelf === shelf)
+      .map((i) => offerOf(this.save, i));
+    // Up to 12 things in two rows of six; more (the cabin shelf) in two rows of nine, smaller.
+    const dense = items.length > 12;
+    const cols = dense ? 9 : 6;
+    const k = dense ? 0.7 : 1;
     items.forEach((it, i) => {
-      const x = 105 + (i % cols) * 160;
-      const y = 245 + Math.floor(i / cols) * 170;
-      this.keepShelf(this.card(it, x, y));
+      const x = dense ? 72 + (i % cols) * 110 : 105 + (i % cols) * 160;
+      const y = (dense ? 236 : 245) + Math.floor(i / cols) * 170;
+      this.keepShelf(this.card(it, x, y).setScale(k).setData('k', k));
     });
   }
 
@@ -285,27 +303,37 @@ export class ShopScene extends Phaser.Scene {
     bg.fillStyle(can ? 0xfffaf0 : 0xd8f3dc).fillRoundedRect(-70, -68, 140, 140, 18);
     bg.lineStyle(4, this.save.goal === it.id ? 0x7b2cbf : 0x3d2b1f).strokeRoundedRect(-70, -68, 140, 140, 18);
     c.add(bg);
+    const level = it.shelf === 'cabin' ? levelOf(this.save, it.id) : 0;
     if (it.shelf === 'prize') {
       c.add(this.add.image(0, -22, PICTURE('gift')).setDisplaySize(78, 78));
       c.add(this.add.text(0, 30, it.ru, { fontFamily: FONT, fontSize: '17px', color: '#3d2b1f', align: 'center', wordWrap: { width: 130 } }).setOrigin(0.5));
     } else {
       c.add(this.add.image(0, -8, PICTURE(it.id)).setDisplaySize(100, 100));
     }
+    if (level > 0) {
+      // ★★☆: how far the thing is improved; ⬆ on the tag = the next price improves it.
+      for (let i = 0; i < MAX_THING_LEVEL; i++) {
+        const on = i < level;
+        c.add(this.add.star(-22 + i * 22, -54, 5, 5, 11, on ? 0xffc300 : 0xdee2e6).setStrokeStyle(2, on ? 0xb87700 : 0x868e96));
+      }
+    }
     if (can) {
       const tag = this.add.container(0, 82);
       const tg = this.add.graphics();
-      tg.fillStyle(afford ? 0xffd166 : 0xadb5bd).fillRoundedRect(-52, -20, 104, 40, 20).lineStyle(3, 0x3d2b1f).strokeRoundedRect(-52, -20, 104, 40, 20);
-      tag.add([tg, this.add.star(-28, 0, 5, 6, 13, 0xffc300).setStrokeStyle(2, 0xb87700), this.add.text(14, 0, String(it.price), { fontFamily: FONT, fontSize: '26px', color: '#3d2b1f', fontStyle: 'bold' }).setOrigin(0.5)]);
+      tg.fillStyle(afford ? 0xffd166 : 0xadb5bd).fillRoundedRect(-58, -20, 116, 40, 20).lineStyle(3, 0x3d2b1f).strokeRoundedRect(-58, -20, 116, 40, 20);
+      const icon = level > 0 ? this.add.text(-34, 0, '⬆', { fontFamily: FONT, fontSize: '24px', color: '#7b2cbf', fontStyle: 'bold' }).setOrigin(0.5) : this.add.star(-30, 0, 5, 6, 13, 0xffc300).setStrokeStyle(2, 0xb87700);
+      tag.add([tg, icon, this.add.text(14, 0, String(it.price), { fontFamily: FONT, fontSize: '26px', color: '#3d2b1f', fontStyle: 'bold' }).setOrigin(0.5)]);
       c.add(tag);
     } else {
       c.add(this.add.text(0, 82, '✓ есть', { fontFamily: FONT, fontSize: '24px', color: '#2d6a4f', fontStyle: 'bold', stroke: '#ffffff', strokeThickness: 5 }).setOrigin(0.5));
     }
     if (this.save.goal === it.id && can) c.add(this.add.text(52, -58, '🐷', { fontSize: '30px' }).setOrigin(0.5));
     c.setSize(140, 170).setInteractive({ useHandCursor: true });
-    c.on('pointerdown', () => c.setScale(0.95));
-    c.on('pointerout', () => c.setScale(1));
+    const k = () => (c.getData('k') as number | undefined) ?? 1;
+    c.on('pointerdown', () => c.setScale(0.95 * k()));
+    c.on('pointerout', () => c.setScale(k()));
     c.on('pointerup', () => {
-      c.setScale(1);
+      c.setScale(k());
       if (this.mode !== 'shelf') return;
       void this.pick(it);
     });
@@ -700,8 +728,24 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     const pic = this.add.image(520, 330, PICTURE(it.id)).setDisplaySize(200, 200).setDepth(OVERLAY_DEPTH + 3);
-    void this.talk(english(it.id), phrase('walrus.shop.cabin'));
-    await this.wait(1200);
+    const level = levelOf(this.save, it.id);
+    if (it.shelf === 'cabin' && level >= 2) {
+      // Improved: the thing shines, the new level stars light up.
+      const glow = this.add.circle(520, 330, 130, level >= MAX_THING_LEVEL ? 0xffd166 : 0xdff3ff, 0.5).setBlendMode(Phaser.BlendModes.ADD).setDepth(OVERLAY_DEPTH + 2);
+      const stars = Array.from({ length: MAX_THING_LEVEL }, (_, i) =>
+        this.add.star(470 + i * 50, 460, 5, 10, 22, i < level ? 0xffc300 : 0x5a3418).setStrokeStyle(3, 0xb87700).setDepth(OVERLAY_DEPTH + 3).setScale(0),
+      );
+      stars.forEach((s, i) => this.tweens.add({ targets: s, scale: 1, delay: i * 180, duration: 260, ease: 'Back.easeOut' }));
+      this.tweens.add({ targets: glow, scale: { from: 0.8, to: 1.15 }, yoyo: true, repeat: 3, duration: 300 });
+      bell(this);
+      await this.talk(english(it.id), phrase('walrus.shop.upgrade'));
+      await this.wait(400);
+      glow.destroy();
+      stars.forEach((s) => s.destroy());
+    } else {
+      void this.talk(english(it.id), phrase('walrus.shop.cabin'));
+      await this.wait(1200);
+    }
     const room = this.tabs.find((t) => t.getData('shelf') === 'room');
     await new Promise<void>((r) => this.tweens.add({ targets: pic, x: room?.x ?? 900, y: room?.y ?? 118, scale: 0.1, duration: 600, ease: 'Cubic.easeIn', onComplete: () => r() }));
     pic.destroy();
@@ -799,33 +843,11 @@ export class ShopScene extends Phaser.Scene {
 
   // ---------- the captain's cabin ----------
 
-  private showCabin() {
-    this.clearShelf();
-    this.markTab('room');
-    const owned = allItems([]).filter((i) => i.shelf !== 'treat' && this.save.owned.includes(i.id));
-    const fed = Object.values(this.save.fed).reduce((a, b) => a + b, 0);
-    if (!owned.length) {
-      this.keepShelf(this.add.text(520, 330, 'Здесь будут твои вещи.\nКупи что-нибудь для каюты!', { fontFamily: FONT, fontSize: '36px', color: '#fff3d6', align: 'center', stroke: '#3d2412', strokeThickness: 6 }).setOrigin(0.5));
-      void this.talk(phrase('walrus.shop.empty'));
-    } else {
-      void this.talk(phrase('walrus.shop.cabinview'));
-    }
-    owned.forEach((it, i) => {
-      const x = 105 + (i % 6) * 160;
-      const y = 235 + Math.floor(i / 6) * 170;
-      const c = this.keepShelf(this.add.container(x, y));
-      c.add(this.add.image(0, -10, PICTURE(it.id)).setDisplaySize(it.shelf === 'dream' ? 130 : 110, it.shelf === 'dream' ? 130 : 110));
-      c.add(this.add.text(0, 70, ENGLISH[it.id] ?? it.ru, { fontFamily: FONT, fontSize: '24px', color: '#ffffff', stroke: '#3d2412', strokeThickness: 6 }).setOrigin(0.5));
-      if (it.shelf === 'dream') c.add(this.add.text(48, -60, '⭐', { fontSize: '26px' }).setOrigin(0.5));
-      c.setSize(140, 160).setInteractive({ useHandCursor: true });
-      c.on('pointerup', () => {
-        void this.talk(english(it.id));
-        this.tweens.add({ targets: c, angle: { from: -8, to: 8 }, yoyo: true, duration: 120, repeat: 1, onComplete: () => c.setAngle(0) });
-      });
-    });
-    if (fed) {
-      this.keepShelf(this.add.text(520, 528, `Угощений команде: ${fed}`, { fontFamily: FONT, fontSize: '24px', color: '#fff3d6', stroke: '#3d2412', strokeThickness: 5 }).setOrigin(0.5));
-    }
+  /** «Моя каюта» is its own scene: things in their places, each opens a game. */
+  private goCabin() {
+    this.talkToken++;
+    voice.stop();
+    this.run?.event('cabin');
+    this.scene.start('Cabin');
   }
-
 }
