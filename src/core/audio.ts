@@ -112,6 +112,8 @@ export class Voice {
   }
 
   private voicedSegs(u: Utterance): Seg[] {
+    if (u.parts) return u.parts.flatMap((p) => this.voicedSegs(p));
+    if (u.whole && this.clips[u.whole.id] !== undefined) return [u.whole];
     return u.segs.filter((s) => s.say !== '' || !s.voiced);
   }
 
@@ -155,10 +157,10 @@ export class Voice {
     const msg = new SpeechSynthesisUtterance(webText(u));
     const lang = u.lang ?? 'ru-RU';
     msg.lang = lang;
-    msg.rate = 0.9;
+    msg.rate = 0.95;
     // Without generated clips, characters still sound different.
     const sp = u.speaker ? SPEAKERS[u.speaker] : undefined;
-    if (sp) msg.pitch = sp.pitch;
+    if (sp) msg.pitch = Math.max(0.9, Math.min(1.1, sp.pitch));
     const own = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-').startsWith(lang.slice(0, 2)));
     if (own) msg.voice = own;
     msg.onend = done;

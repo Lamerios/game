@@ -4,9 +4,30 @@ import { allClips, free, numberSeg, phrase, stressText, textId, webText, type Ph
 import { allNoteTexts, generateNote, NOTE_MAX_LEVEL } from '../src/games/note/generator';
 import { generateHold, HOLD_MAX_LEVEL } from '../src/games/hold/generator';
 import { allPuzzleTexts, generateMathPuzzle, generateReadingPuzzle } from '../src/games/puzzle/generator';
+import { allWholeClips } from '../tools/whole_clips';
 import { mulberry32 } from '../src/games/common/rng';
 
 describe('phrases', () => {
+  it('provides a complete Russian clip with punctuation and number inflection', () => {
+    const u = phrase('hold.load', { n: 7 });
+    expect(u.whole?.say).toBe('Загруз+и в трюм р+овно семь. Нажим+ай на гр+узы на прич+але.');
+    expect(allWholeClips().get(u.whole!.id)).toBe(u.whole!.say);
+    expect(phrase('course.limit', { n: 5 }).whole?.say).toContain('пят+и стр+елок');
+    expect(phrase('hold.load', { n: 155 }).whole).toBeUndefined();
+  });
+  it('covers every generated primary hold task, scales question and common course hints', () => {
+    const clips = allWholeClips();
+    const rng = mulberry32(42);
+    for (let i = 0; i < 1500; i++) {
+      const t = generateHold(1 + i % HOLD_MAX_LEVEL, rng);
+      const u = t.kind === 'load' ? phrase('hold.load', { n: t.target }) : t.kind === 'unload'
+        ? phrase('hold.unload', { n: t.leave }) : phrase('hold.missing', { a: t.was, b: t.became });
+      expect(clips.has(u.whole!.id)).toBe(true);
+    }
+    expect(clips.has(phrase('puzzle.scales', {a: 18, b: 20}).whole!.id)).toBe(true);
+    expect(clips.size).toBeLessThan(750);
+  });
+
   it('cuts a phrase at its slots and hides stress marks on screen', () => {
     const u = phrase('hold.load', { n: 7 });
     expect(u.show).toBe('Загрузи в трюм ровно 7. Нажимай на грузы на причале.');

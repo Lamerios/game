@@ -25,6 +25,9 @@ export interface Utterance {
   speaker?: string;
   /** Language for the browser voice; Russian when absent. */
   lang?: string;
+  /** Optional pre-rendered complete sentence; segments remain the offline fallback. */
+  whole?: Seg;
+  parts?: Utterance[];
 }
 
 export type PhraseId = keyof typeof content.phrases;
@@ -150,7 +153,11 @@ export function phrase(id: PhraseId, params: Params = {}): Utterance {
       sg.voiced = false;
     }
   }
-  return { show: segs.map((s) => s.show).join(''), segs, speaker: speakerOf(id) };
+  const show = segs.map((s) => s.show).join('');
+  const say = segs.map((s) => s.say ? (s.show.match(/^\s*/)?.[0] ?? '') + s.say.trim() + (s.show.match(/\s*$/)?.[0] ?? '') : s.show).join('');
+  const whole = hasSlots && segs.every((s) => s.voiced) && say.trim()
+    ? { id: `${id}.whole.${textId(say).slice(2)}`, show, say, voiced: true } : undefined;
+  return { show, segs, speaker: speakerOf(id), whole };
 }
 
 /** Several phrases said as one line (e.g. an instruction with optional extra sentences). */
@@ -159,6 +166,8 @@ export function join(...parts: Utterance[]): Utterance {
     show: parts.map((p) => p.show).join(' '),
     segs: parts.flatMap((p, i) => (i === 0 ? p.segs : [{ id: '', show: ' ', say: '', voiced: true }, ...p.segs])),
     speaker: parts[0]?.speaker,
+    lang: parts.every((p) => p.lang === parts[0]?.lang) ? parts[0]?.lang : undefined,
+    parts,
   };
 }
 
