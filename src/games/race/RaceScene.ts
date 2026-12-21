@@ -20,7 +20,7 @@ import { HANGAR, PLANE_H, PLANE_W, planeSvg } from '../flight/art';
 import { claimPlanes, fromRace, goalProgress, goalText, nextPlane, parseFlight, planeById, planeLine, PLANES, recordFlight, SKY_TRACKS, type Plane } from '../flight/logic';
 import { runGarage } from './garage';
 import { earnPart, needText, pending, SLOTS, type SlotNeed } from './kit';
-import { kitTextures, vehicleKey } from './kitArt';
+import { installVehicles, kitTextures, vehicleKey } from './kitArt';
 import { runWorkshop } from './workshop';
 import { runPitStop } from './pitstop';
 import {
@@ -241,27 +241,19 @@ export class RaceScene extends Phaser.Scene {
   preload() {
     loadingHint(this, 'Готовимся к старту');
     queuePicture(this, 'road-atlas');
-    const base = `${import.meta.env.BASE_URL}snake/`;
-    for (const w of PICTURES) if (!this.textures.exists(`snake-${w.id}`)) this.load.image(`snake-${w.id}`, `${base}${w.id}.webp`);
+    queuePicture(this, 'town-atlas');
+    queuePicture(this, this.sky ? 'planes-atlas' : 'cars-atlas');
     const svgs: Record<string, string> = {
       'race-tree': TREE, 'race-traffic': TRAFFIC_LIGHT, 'race-billboard': BILLBOARD, 'race-cone': CONE, 'race-arch': ARCH,
       'race-cloud': CLOUD, 'race-moon': MOON, 'race-sun': SUN, 'race-wrench': WRENCH, 'race-star': STAR, 'race-star-off': STAR_OFF,
       'race-lamp-off': lampSvg(false), 'race-lamp-on': lampSvg(true), 'race-storm': STORM, 'race-island': ISLAND, 'race-ship': SHIP,
       'race-coin': COIN, 'race-nitro': NITRO, 'race-part': PART, 'race-garage': GARAGE,
     };
-    for (const c of CARS) svgs[`race-car-${c.id}`] = carSvg(c);
-    for (const c of PLANES) svgs[`race-plane-${c.id}`] = planeSvg(c);
-    svgs['race-hangar'] = HANGAR;
-    // the cars and planes with their parts on (the save is read again in create)
-    try {
-      Object.assign(svgs, kitTextures(false, parseProgress(readStore<unknown>(STORE_KEY, null))), kitTextures(true, parseFlight(readStore<unknown>(SKY_STORE_KEY, null))));
-    } catch {
-      /* a broken save: the plain cars */
-    }
+    if (this.sky) svgs['race-hangar'] = HANGAR;
     for (const c of COLORS) svgs[`race-${c.id}`] = colorBlobSvg(c.paint);
-    for (const [time, pal] of Object.entries(PALETTES)) {
+    if (!this.sky) for (const [time, pal] of Object.entries(PALETTES)) {
       svgs[`race-skyline-${time}`] = skylineSvg(pal);
-      for (let i = 0; i < 8; i++) svgs[`race-house-${time}-${i}`] = houseSvg(i, pal);
+
     }
     for (const [k, s] of Object.entries(svgs)) if (!this.textures.exists(k)) this.load.svg(k, toUri(s));
   }
@@ -302,7 +294,25 @@ export class RaceScene extends Phaser.Scene {
         if (e.code.startsWith('Arrow')) e.preventDefault();
       });
     }
-    this.showMenu();
+    installSheet(this, 'town-atlas');
+    const models: Record<string, string> = {};
+    if (!this.sky && !this.textures.exists('town-0')) {
+      for (const [time, pal] of Object.entries(PALETTES)) {
+        for (let i = 0; i < 8; i++) models[`race-house-${time}-${i}`] = houseSvg(i, pal);
+      }
+    }
+    installVehicles(this, this.sky);
+    if (this.sky) {
+      for (const p of PLANES) if (!this.textures.exists('race-plane-' + p.id)) models['race-plane-' + p.id] = planeSvg(p);
+    } else {
+      for (const c of CARS) if (!this.textures.exists('race-car-' + c.id)) models['race-car-' + c.id] = carSvg(c);
+    }
+    Object.assign(models, kitTextures(this.sky, this.progress));
+    const missing = Object.entries(models).filter(([key]) => !this.textures.exists(key));
+    if (!missing.length) return this.showMenu();
+    for (const [key, svg] of missing) this.load.svg(key, toUri(svg));
+    this.load.once('complete', () => this.showMenu());
+    this.load.start();
   }
 
   private get childName() {
@@ -689,6 +699,48 @@ export class RaceScene extends Phaser.Scene {
     this.track = this.tracks[idx]!;
     this.pal = PALETTES[this.track.time];
     this.rows = planRace(this.track, this.rng, this.progress.misses, this.progress.seen);
+    this.loadCards();
+  }
+
+  private loadCards() {
+    this.clear();
+    const ids = new Set(this.rows.flatMap(row => row.cards.map(card => card.word)));
+    const missing = () => PICTURES.filter(w => ids.has(w.id) && !this.textures.exists('snake-' + w.id));
+    const words = missing();
+    if (!words.length) return this.beginRoute();
+    const run = this.run;
+    this.keep(this.add.rectangle(W / 2, H / 2, W, H, 0x102f49));
+    this.keep(this.add.image(W / 2, 210, this.vehicleKey).setScale(0.65));
+    const label = this.keep(this.add.text(W / 2, 375, 'Готовим карточки…', {
+      fontFamily: FONT, fontSize: '36px', color: '#ffffff',
+    }).setOrigin(0.5));
+    const progress = (p: number) => label.setText('Готовим карточки… ' + Math.round(p * 100) + '%');
+    const cleanup = () => {
+      this.load.off('progress', progress);
+      this.load.off('complete', ready);
+      this.events.off('shutdown', cleanup);
+    };
+    const ready = () => {
+      cleanup();
+      if (run !== this.run || !this.sys.isActive()) return;
+      if (!missing().length) {
+        this.clear();
+        this.beginRoute();
+        return;
+      }
+      label.setText('Не все картинки загрузились');
+      this.keep(button(this, W / 2 - 200, 510, 'Повторить', () => this.loadCards()));
+      this.keep(button(this, W / 2 + 200, 510, 'Назад', () => this.showMenu()));
+    };
+    this.events.once('shutdown', cleanup);
+    this.load.on('progress', progress);
+    this.load.once('complete', ready);
+    for (const w of words) this.load.image('snake-' + w.id, import.meta.env.BASE_URL + 'snake/' + w.id + '.webp', { timeout: 10000 });
+    this.load.start();
+  }
+
+  private beginRoute() {
+    const idx = this.trackIdx;
     this.plane = this.track.vehicle === 'plane';
     this.tele = startRun(this.gameId, { track: idx, car: this.sky ? this.progress.plane : this.progress.car, lanes: this.track.lanes, rows: this.rows.length, vehicle: this.track.vehicle });
     this.pos = 0;
@@ -1037,6 +1089,10 @@ export class RaceScene extends Phaser.Scene {
   private addThing(o: { s: number; x: number; y?: number; w: number; kind: Thing['kind']; key?: string; obj?: Phaser.GameObjects.Container; baseW?: number; lane?: number; h?: number; word?: string }) {
     const obj = o.obj ?? this.add.image(0, 0, o.key!).setOrigin(0.5, 1);
     obj.setVisible(false);
+    if ((o.key?.startsWith('town-') || o.key === 'race-garage') && obj instanceof Phaser.GameObjects.Image) {
+      if (this.track.time === 'night') obj.setTint(0x8298d4);
+      if (this.track.time === 'sunset') obj.setTint(0xffbc90);
+    }
     // a night flight: islands, ships and clouds in moonlight
     if (this.plane && this.track.time === 'night' && o.kind === 'scenery' && obj instanceof Phaser.GameObjects.Image) obj.setTint(0x7d8fc4);
     const baseW = o.baseW ?? (obj as Phaser.GameObjects.Image).width;
@@ -1074,7 +1130,7 @@ export class RaceScene extends Phaser.Scene {
     while (this.nextHouse < far) {
       for (const side of [-1, 1]) {
         const i = Math.floor(this.rng() * 8);
-        this.addThing({ s: this.nextHouse + (side > 0 ? 1.2 : 0), x: side * (this.roadHalf + WALK + 1.35 + this.rng() * 0.3), w: 2.3, kind: 'scenery', key: `race-house-${this.track.time}-${i}` });
+        this.addThing({ s: this.nextHouse + (side > 0 ? 1.2 : 0), x: side * (this.roadHalf + WALK + 1.35 + this.rng() * 0.3), w: 2.3, kind: 'scenery', key: this.textures.exists('town-0') ? (i === 7 ? 'race-garage' : 'town-' + i) : `race-house-${this.track.time}-${i}` });
       }
       this.nextHouse += 2.6;
     }

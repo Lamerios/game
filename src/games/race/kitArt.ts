@@ -1,3 +1,4 @@
+import type Phaser from 'phaser';
 import { carSvg } from './art';
 import { planeSvg } from '../flight/art';
 import { PLANES, type Plane } from '../flight/logic';
@@ -155,7 +156,7 @@ function carPart(c: Car, p: Part): string {
 
 /** A car with its parts on. */
 export function carKitSvg(c: Car, parts: readonly Part[]): string {
-  const base = carSvg(c);
+  const base = illustrated(c.id) ?? carSvg(c);
   if (!parts.length) return base;
   return base.replace(/<\/svg>$/, `${parts.map((p) => carPart(c, p)).join('')}</svg>`);
 }
@@ -246,7 +247,7 @@ function planePart(pl: Plane, p: Part): { under: string; over: string } {
 
 /** A plane with its parts on. */
 export function planeKitSvg(pl: Plane, parts: readonly Part[]): string {
-  const base = planeSvg(pl);
+  const base = illustrated(pl.id) ?? planeSvg(pl);
   if (!parts.length) return base;
   const bits = parts.map((p) => planePart(pl, p));
   const under = bits.map((b) => b.under).join('');
@@ -314,6 +315,48 @@ export function partIconSvg(p: Part): string {
 }
 
 export const iconKey = (p: Part) => `kit-icon-${partKey(p)}`;
+
+// Sheet cells match the original SVG coordinate systems used by the mechanic.
+const painted = new Map<string, string>();
+const carOrder = ['red','blue','yellow','green','police','taxi','orange','purple','pink','black','silver','gold'];
+const planeOrder = ['p-red','p-blue','p-green','p-white','p-yellow','p-orange','p-purple','p-silver','p-black','p-gold'];
+
+export function installVehicles(scene: Phaser.Scene, air: boolean) {
+  const sheet = air ? 'planes-atlas' : 'cars-atlas';
+  const key = 'illustration-' + sheet;
+  const tx = scene.textures;
+  if (!tx.exists(key)) return;
+  const source = tx.get(key).getSourceImage() as HTMLImageElement;
+  const w = air ? 420 : 400, h = 260;
+  if (source.width !== 4 * w || source.height !== 3 * h) return;
+  const ids = air ? planeOrder : carOrder;
+  for (const [i, id] of ids.entries()) {
+    const name = (air ? 'race-plane-' : 'race-car-') + id;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(source, (i % 4) * w, Math.floor(i / 4) * h, w, h, 0, 0, w, h);
+    if (tx.exists(name)) tx.remove(name);
+    if (!tx.addCanvas(name, canvas)) return;
+    // Encode only when first needed in the workshop.
+    painted.delete(id);
+    bodies.set(id, canvas);
+  }
+  tx.remove(key);
+  scene.registry.set('sheet-ready-' + sheet, true);
+}
+
+const bodies = new Map<string, HTMLCanvasElement>();
+function illustrated(id: string) {
+  const c = bodies.get(id);
+  if (!c) return;
+  if (!painted.has(id)) {
+    painted.set(id, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}"><defs></defs><image width="${c.width}" height="${c.height}" xlink:href="${c.toDataURL()}"/></svg>`);
+  }
+  return painted.get(id);
+}
 
 // ---------- which vehicle ----------
 

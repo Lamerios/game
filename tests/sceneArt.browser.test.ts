@@ -91,10 +91,24 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await check("sm.getScene('Cabin').scene.start('Menu'); true");
     await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
     let prev = 'Menu';
-    for (const key of ['Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Crew', 'Feelings', 'Snake', 'Parcel', 'Jam', 'Anchor', 'Logbook', 'Cabins', 'Torpedo', 'Range', 'Race', 'Flight', 'Menu']) {
+    for (const key of ['Race', 'Flight', 'Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Crew', 'Feelings', 'Snake', 'Parcel', 'Jam', 'Anchor', 'Logbook', 'Cabins', 'Torpedo', 'Range', 'Menu']) {
       await check(`sm.getScene('${prev}').scene.start('${key}'); true`);
       await until(`sm.isActive('${key}') && sm.getScene('${key}').children.length > 2`);
       await delay(120);
+      if (key === 'Race' || key === 'Flight') {
+        const fleet = key === 'Race' ? 'cars' : 'planes';
+        const prefix = key === 'Race' ? 'race-car-' : 'race-plane-';
+        await until(`window.__game.registry.get('sheet-ready-${fleet}-atlas')`);
+        expect(await check("tx.exists('town-6')")).toBe(true);
+        expect(await check(`tx.getTextureKeys().filter(k=>k.startsWith('${prefix}')).length`)).toBe(key === 'Race' ? 12 : 10);
+        if (key === 'Race') {
+          expect(await check("tx.exists('race-plane-p-red')")).toBe(false);
+          expect(await check("tx.getTextureKeys().filter(k=>k.startsWith('snake-')).length")).toBeLessThan(100);
+        }
+        await check(`window.route = sm.getScene('${key}'); route.startRace(0); true`);
+        await until("!!route.car && route.rows.length === 9");
+        expect(await check("route.rows.every(row => row.cards.every(c => tx.exists('snake-' + c.word) || tx.exists('race-' + c.word)))")).toBe(true);
+      }
       if (key === 'Shop') {
         await until("sm.getScene('Shop').mode === 'shelf' && sm.getScene('Shop').shelfLayer.length > 0");
         await check("sm.getScene('Shop').tabs[1].emit('pointerup'); true");
