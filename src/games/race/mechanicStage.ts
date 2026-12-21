@@ -371,7 +371,7 @@ function buildStage(sc: Phaser.Scene, st: Add, s: Setup): Stage {
       // Two identical carts, differing only in the tested feature.
       // No slip: travelled distance equals wheel radius times angle (radians).
       const road=gfx();
-      const floors=[305,468];
+      const floors=[310,470];
       const startX=640;
       const distance=270;
       const modes=s.mode;
@@ -397,7 +397,7 @@ function buildStage(sc: Phaser.Scene, st: Add, s: Setup): Stage {
           const axleY=fy-radius+offset*Math.sin(theta);
           const axleX=x+offset*Math.cos(theta);
           body.clear().fillStyle(i===0?0xd95d47:0x398ac1).fillRoundedRect(axleX-68,axleY-48,136,30,7);
-          body.lineStyle(3,0xffd597).strokeRoundedRect(x-68,axleY-48,136,30,7);
+          body.lineStyle(3,0xffd597).strokeRoundedRect(axleX-68,axleY-48,136,30,7);
           body.lineStyle(5,0xced4da).lineBetween(axleX-48,axleY,axleX+48,axleY);
           wheels.forEach((g,j)=>{
             g.clear(); g.setPosition(x+(j?48:-48),fy-radius);
@@ -414,7 +414,7 @@ function buildStage(sc: Phaser.Scene, st: Add, s: Setup): Stage {
         const o={t:0};
         await tween(sc,{targets:o,t:1,duration:2600,ease:'Linear',onUpdate:()=>{
           carts.forEach(({radius,render})=>{
-            const target=modes==='distance'?Math.PI*2*radius:modes==='bridge'?(radius===Math.min(...s.sizes)?440:275):modes==='axle'?260:distance;
+            const target=modes==='distance'?Math.PI*2*radius:modes==='bridge'?(radius===Math.min(...s.sizes)?540:277):modes==='axle'?260:distance;
             const d=target*o.t;
             render(startX+d,d/radius);
           });
