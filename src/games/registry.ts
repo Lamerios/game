@@ -63,6 +63,10 @@ export const GAMES: GameEntry[] = [
     icon: { key: 'yacht-side' },
   },
   {
+    id: 'lab', scene: 'Lab', title: 'Лаборатория', subtitle: 'Опыты с Болтиком',
+    skills: ['cause','logic'], color: 0x167572, icon: { key: 'char-raccoon' }, isNew: true,
+  },
+  {
     id: 'jam',
     scene: 'Jam',
     title: 'Затор в гавани',
