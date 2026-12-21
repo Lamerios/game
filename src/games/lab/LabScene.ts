@@ -83,7 +83,8 @@ export class LabScene extends Phaser.Scene {
         for(const x of [-18,18])art.strokeCircle(x,0,15).strokeCircle(x,0,4);
       } else if(s==='ramp'){
         art.lineBetween(-32,-10,32,17).fillStyle(0xffd484).fillCircle(-10,-12,8);
-      } else this.add.image(x,y-21,s==='float'?'yacht-side':'art-icon-lab').setDisplaySize(46,42);
+      } else if(s==='float') this.add.image(x,y-21,'yacht-side').setDisplaySize(54,44);
+      else art.lineStyle(7,0xffd484).lineBetween(-15,13,10,-8).strokeCircle(-15,13,5).beginPath().arc(16,-12,10,0,Math.PI*1.5).strokePath();
       if(step(s)) this.label(x+129,y-38,'★',24).setColor('#ffd675');
     });
     this.caption.setText(line('start').show);
@@ -104,10 +105,10 @@ export class LabScene extends Phaser.Scene {
   private async experiment(s:MechKind,n:number) {
     const id=this.frame(names[s],false);
     const count=s==='pulley'?1:s==='wheels'?2:3;
-    const level=1+n%count;
-    const p=makePuzzle(s,level,Math.random);
+    const level=s==='liquid'?[1,2,2,3][n%4]!:1+n%count;
+    const p=makePuzzle(s,level,Math.random,s==='liquid'?(['conserve','vessels','oil','holes'] as const)[n%4]:undefined);
     this.add.image(215,399,'char-raccoon').setDisplaySize(262,262);
-    this.label(215,510,'Опыт '+(n+1),31);
+    this.label(215,540,'Опыт '+(n+1),31);
     const run=this.run=startRun('lab',{station:s,level});
     run.ask(p.q);
     const alive=()=>id===this.epoch;
@@ -143,7 +144,7 @@ export class LabScene extends Phaser.Scene {
     const boxes=(x:number,y:number,count:number,offset=0)=>{
       for(let j=0;j<count;j++) crates[j+offset]!.setPosition(x+(j%2-(Math.min(count,2)-1)/2)*44,y-23-Math.floor(j/2)*44).setVisible(true);
     };
-    let choice=1, busy=false, tries=0;
+    let choice=1, busy=false;
     const draw=(t:number)=>{
       g.clear();
       crates.forEach(c=>c.setVisible(false));
@@ -181,7 +182,7 @@ export class LabScene extends Phaser.Scene {
       busy=true;
       const result=hydraulic?lift(i,areas[choice]!).result:tilt(i,choice+1);
       const ok=result==='up'||result==='even';
-      run.answer({item:s+i,correct:ok,chosen:String(choice),firstTry:tries++===0,skill:s,level:i+1});
+      run.answer({item:s+i,correct:ok,chosen:String(choice),skill:s,level:i+1});
       voice.stop();
       this.tweens.addCounter({from:0,to:1,duration:900,ease:'Sine.easeInOut',
         onUpdate:tw=>draw(tw.getValue()??0),

@@ -114,7 +114,7 @@ function fixed(options: Opt[], ok: (o: Opt) => boolean) {
   return { options, answer: options.findIndex(ok) };
 }
 
-export function makePuzzle(kind: MechKind, level: number, rng: Rng): Puzzle {
+export function makePuzzle(kind: MechKind, level: number, rng: Rng, liquidMode?: LiquidMode): Puzzle {
   const L = Math.max(1, Math.min(MAX_LEVEL, level));
   switch (kind) {
     case 'gears': {
@@ -205,7 +205,7 @@ export function makePuzzle(kind: MechKind, level: number, rng: Rng): Puzzle {
       return { kind, level: L, setup: { kind, shapes }, options: shapes.map((shape) => ({ t: 'shape', shape })), answer: shapes.indexOf('circle'), q: `${P}wheels.q`, why: `${P}wheels.why`, en: 'wheel' };
     }
     case 'liquid': {
-      const mode: LiquidMode = L === 1 ? 'conserve' : L === 2 ? pick(rng, ['conserve', 'vessels', 'oil'] as const) : pick(rng, ['vessels', 'oil', 'holes'] as const);
+      const mode: LiquidMode = liquidMode ?? (L === 1 ? 'conserve' : L === 2 ? pick(rng, ['conserve', 'vessels', 'oil'] as const) : pick(rng, ['vessels', 'oil', 'holes'] as const));
       const options: Opt[] = LIQUID_OPTS[mode].map((v) => ({ t: 'liq', mode, v }));
       return { kind, level: L, setup: { kind, mode }, ...fixed(options, (o) => o.t === 'liq' && o.v === LIQUID_ANSWER[mode]), q: `${P}liquid.q.${mode}`, why: `${P}liquid.why.${mode}`, en: mode === 'oil' ? 'oil' : 'water' };
     }

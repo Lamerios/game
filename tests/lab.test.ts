@@ -8,3 +8,11 @@ it('has one working setup for each dock and balance task',()=>{
   expect(tilt(0,1)).toBe('left');
   expect(tilt(0,3)).toBe('right');
 });
+import { makePuzzle } from '../src/games/race/mechanic';
+it('offers all four liquid demonstrations without random omissions',()=>{
+  for(const mode of ['conserve','vessels','oil','holes'] as const){
+    const p=makePuzzle('liquid',3,Math.random,mode);
+    expect(p.setup).toEqual({kind:'liquid',mode});
+    expect(p.why).toContain(mode);
+  }
+});
