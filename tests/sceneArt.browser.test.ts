@@ -134,6 +134,27 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
         await until('!!window.kitsDone');
         expect(await check('window.kitsDone')).toBe(true);
       }
+      if (key === 'Shipyard') {
+        await until("window.__game.registry.get('sheet-ready-deck-atlas')");
+        expect(await check(`(() => {
+          const s = sm.getScene('Shipyard'), r = s.drawCell(-100,-100,60,null);
+          s.paintTile(r,'red'); const img = r.getData('skin');
+          const visible = img.visible && img.texture.key === 'deck-block';
+          s.paintTile(r,null); const ok = visible && !img.visible;
+          r.destroy(); return ok && !img.scene;
+        })()`)).toBe(true);
+      }
+      if (key === 'Anchor') {
+        expect(await check("sm.getScene('Anchor').ship.texture.key === 'deck-yacht'")).toBe(true);
+      }
+      if (key === 'Cabins') {
+        await until("sm.getScene('Cabins').cabinPos.length > 0");
+        expect(await check("sm.getScene('Cabins').children.list.some(o=>o.texture?.key==='deck-floor')")).toBe(true);
+      }
+      if (key === 'Parcel') {
+        expect(await check("window.__game.registry.get('sheet-ready-parcel-atlas') && ['boat','car','bus','train','camel','sled','helicopter','plane'].every(v=>tx.get('parcel-'+v).getSourceImage() instanceof HTMLCanvasElement)")).toBe(true);
+        expect(await check(`(() => { const s = sm.getScene('Parcel'); const img = s.terrainSign('sea'); const ok = img.texture.key === 'parcel-waves'; img.destroy(); return ok })()`)).toBe(true);
+      }
       if (key === 'Machine') {
         await until("window.__game.registry.get('sheet-ready-mechanism-atlas')");
         expect(await check(`(() => {

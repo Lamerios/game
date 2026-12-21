@@ -1,3 +1,4 @@
+import { queuePicture, installSheet } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -45,7 +46,10 @@ export class CabinsScene extends Phaser.Scene {
     super('Cabins');
   }
 
+  preload() { queuePicture(this, 'deck-atlas'); }
+
   create() {
+    installSheet(this, 'deck-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     try {
       const v = Number(JSON.parse(localStorage.getItem(KEY) ?? '{}').level);
@@ -149,6 +153,7 @@ export class CabinsScene extends Phaser.Scene {
     const g = this.keep(this.add.graphics());
     g.fillStyle(0x7a4a24).fillRoundedRect(x0 - 30, y0 - 20, cols * size + 60, rows * size + 40, 24);
     g.lineStyle(6, 0x3d2b1f).strokeRoundedRect(x0 - 30, y0 - 20, cols * size + 60, rows * size + 40, 24);
+    if (this.textures.exists('deck-panel')) this.keep(this.add.image(x0 + cols * size / 2, y0 + rows * size / 2, 'deck-panel').setDisplaySize(cols * size + 60, rows * size + 40));
     this.cabinPos = [];
     for (let i = 0; i < rows * cols; i++) {
       const r = Math.floor(i / cols);
@@ -159,6 +164,12 @@ export class CabinsScene extends Phaser.Scene {
       const door = p.doors[i]!;
       this.keep(this.add.rectangle(x, y, size - 14, size - 14, 0xfff1d6).setStrokeStyle(10, DOOR_PAINT[door]));
       this.keep(this.add.rectangle(x, y - size / 2 + 14, size - 14, 16, DOOR_PAINT[door]).setStrokeStyle(3, 0x2b2d42));
+      if (this.textures.exists('deck-floor')) {
+        this.keep(this.add.image(x, y, 'deck-floor').setDisplaySize(size - 26, size - 26));
+        if (this.textures.exists('deck-frame')) this.keep(this.add.image(x, y, 'deck-frame').setDisplaySize(size - 18, size - 18).setTint(DOOR_PAINT[door]));
+        // The broad, solid colour header is a learning cue; keep it above the floor.
+        this.keep(this.add.rectangle(x, y - size / 2 + 14, size - 14, 16, DOOR_PAINT[door]).setStrokeStyle(3, 0x2b2d42));
+      }
       const hit = this.keep(this.add.rectangle(x, y, size - 14, size - 14, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
       hit.on('pointerup', () => this.tapCabin(i));
     }
@@ -170,6 +181,7 @@ export class CabinsScene extends Phaser.Scene {
       const y = 120 + k * h + h / 2;
       const card = this.keep(this.add.rectangle(250, y, 440, h - 10, 0xfffaf0).setStrokeStyle(4, 0x7a4a24).setInteractive({ useHandCursor: true }));
       card.on('pointerup', () => void this.talk(this.clueLine(c)));
+      if (this.textures.exists('deck-card')) this.keep(this.add.image(250, y, 'deck-card').setDisplaySize(432, h - 12));
       const icon = h - 22;
       this.keep(this.add.image(70, y, tex(c.a)).setDisplaySize(icon, icon));
       const word = CLUE_WORD[c.kind];

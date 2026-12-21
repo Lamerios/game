@@ -1,3 +1,4 @@
+import { queuePicture, installSheet } from '../../art/sheets';
 import Phaser from 'phaser';
 import { showProgress } from '../common/progressUi';
 import { startRun, type Run } from '../../core/analytics';
@@ -52,7 +53,10 @@ export class AnchorScene extends Phaser.Scene {
     super('Anchor');
   }
 
+  preload() { queuePicture(this, 'deck-atlas'); }
+
   create() {
+    installSheet(this, 'deck-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     this.level = readLevel();
     this.rounds = planRounds(this.level, this.rng);
@@ -63,7 +67,7 @@ export class AnchorScene extends Phaser.Scene {
 
     this.add.image(W / 2, H / 2, 'bg-sea').setDisplaySize(W, H);
     this.drawLine();
-    this.ship = this.add.image(X0, LINE_Y - 70, 'yacht-side').setDisplaySize(150, 138).setDepth(4);
+    this.ship = this.add.image(X0, LINE_Y - 70, this.textures.exists('deck-yacht') ? 'deck-yacht' : 'yacht-side').setDisplaySize(150, 138).setDepth(4);
     this.add.image(90, 640, 'char-rumb').setDisplaySize(120, 120);
     button(this, 1190, 40, 'Домой', () => this.leave(), { w: 160, h: 64, color: 0x6c757d });
     this.add.text(40, 40, `Якорь · уровень ${this.level} · 0–${LEVELS[this.level]!.max}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', stroke: '#0b2233', strokeThickness: 6 }).setOrigin(0, 0.5);
@@ -93,8 +97,10 @@ export class AnchorScene extends Phaser.Scene {
   }
 
   private drawLine() {
+    const rich = this.textures.exists('deck-ruler');
+    if (rich) this.add.image((X0 + X1) / 2, LINE_Y, 'deck-ruler').setDisplaySize(X1 - X0 + 110, 72);
     const g = this.add.graphics();
-    g.fillStyle(0xfff1d0, 0.92).fillRoundedRect(X0 - 50, LINE_Y - 30, X1 - X0 + 100, 60, 24).lineStyle(4, 0x3d2b1f).strokeRoundedRect(X0 - 50, LINE_Y - 30, X1 - X0 + 100, 60, 24);
+    if (!rich) g.fillStyle(0xfff1d0, 0.92).fillRoundedRect(X0 - 50, LINE_Y - 30, X1 - X0 + 100, 60, 24).lineStyle(4, 0x3d2b1f).strokeRoundedRect(X0 - 50, LINE_Y - 30, X1 - X0 + 100, 60, 24);
     g.lineStyle(8, 0x1b4965).lineBetween(X0, LINE_Y, X1, LINE_Y);
     g.lineStyle(6, 0x1b4965).lineBetween(X0, LINE_Y - 22, X0, LINE_Y + 22).lineBetween(X1, LINE_Y - 22, X1, LINE_Y + 22);
     this.add.text(X0, LINE_Y + 48, '0', { fontFamily: FONT, fontSize: '40px', color: '#fff', stroke: '#0b2233', strokeThickness: 6 }).setOrigin(0.5);
@@ -163,7 +169,8 @@ export class AnchorScene extends Phaser.Scene {
   private async dropAnchor(cx: number) {
     await new Promise((r) => this.tweens.add({ targets: this.ship, x: cx, duration: 600, ease: 'Sine.easeInOut', onComplete: r }));
     const chain = this.add.graphics().setDepth(3);
-    chain.lineStyle(4, 0x3d2b1f).lineBetween(cx, LINE_Y - 20, cx, LINE_Y + 150);
+    if (this.textures.exists('deck-chain')) this.marks.push(this.add.image(cx, LINE_Y + 65, 'deck-chain').setDisplaySize(18, 170).setDepth(3));
+    else chain.lineStyle(4, 0x3d2b1f).lineBetween(cx, LINE_Y - 20, cx, LINE_Y + 150);
     if (this.textures.exists('obj-anchor')) {
       const hook = this.add.image(cx, LINE_Y + 166, 'obj-anchor').setDisplaySize(78, 78).setDepth(3);
       this.marks.push(chain, hook);

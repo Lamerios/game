@@ -1,4 +1,4 @@
-import { queuePicture } from '../../art/sheets';
+import { queuePicture, installSheet } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -43,9 +43,11 @@ export class ShipyardScene extends Phaser.Scene {
   preload() {
     loadingHint(this, 'Открываем верфь');
     queuePicture(this, 'slipway');
+    queuePicture(this, 'deck-atlas');
   }
 
   create() {
+    installSheet(this, 'deck-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     try {
       const v = Number(JSON.parse(localStorage.getItem(KEY) ?? '{}').level);
@@ -130,6 +132,7 @@ export class ShipyardScene extends Phaser.Scene {
       const x = W / 2 - 2 * 130 + i * 130 + 40;
       const mark = this.keep(this.add.rectangle(x, y, 112, 112, 0xffffff, 0).setStrokeStyle(8, 0xffffff));
       const r = this.keep(this.add.rectangle(x, y, 92, 92, PAINT[b]).setStrokeStyle(4, 0x2b2d42).setInteractive({ useHandCursor: true }));
+      this.paintTile(r, b);
       r.on('pointerup', () => {
         this.setBrush(b);
         voice.say(english(`c-${b}`));
@@ -146,7 +149,21 @@ export class ShipyardScene extends Phaser.Scene {
 
   private drawCell(x: number, y: number, size: number, b: Block | null, empty = 0.25) {
     const r = this.add.rectangle(x, y, size - 4, size - 4, b ? PAINT[b] : 0xffffff, b ? 1 : empty).setStrokeStyle(b ? 3 : 2, 0x2b2d42, b ? 1 : 0.35);
+    this.paintTile(r, b);
     return r;
+  }
+
+  /** Overlay artwork without changing the rectangle hit area or the grid state. */
+  private paintTile(r: Phaser.GameObjects.Rectangle, b: Block | null) {
+    if (!this.textures.exists('deck-block')) return;
+    let img = r.getData('skin') as Phaser.GameObjects.Image | undefined;
+    if (!img) {
+      img = this.add.image(r.x, r.y, 'deck-block').setDisplaySize(r.width - 4, r.height - 4);
+      r.setData('skin', img);
+      r.once('destroy', () => img?.destroy());
+    }
+    img.setVisible(b !== null);
+    if (b) img.setTint(PAINT[b]);
   }
 
   // ---------- 1. copy the blueprint ----------
@@ -178,6 +195,7 @@ export class ShipyardScene extends Phaser.Scene {
           const next = now === this.brush ? null : this.brush;
           built[y]![x] = next;
           c.setFillStyle(next ? PAINT[next] : 0xffffff, next ? 1 : 0.25).setStrokeStyle(next ? 3 : 2, 0x2b2d42, next ? 1 : 0.35);
+          this.paintTile(c, next);
           if (next) this.tweens.add({ targets: c, scale: { from: 1.2, to: 1 }, duration: 120 });
         });
         cells[y]!.push(c);
@@ -227,12 +245,14 @@ export class ShipyardScene extends Phaser.Scene {
     const deck: (Block | null)[] = Array(CARGO).fill(null);
     const x0 = W / 2 + 40 - (CARGO * 100) / 2 + 50;
     this.keep(this.add.rectangle(W / 2 + 40, 330, CARGO * 100 + 40, 140, 0x7a4a24).setStrokeStyle(6, 0x3d2b1f));
+    if (this.textures.exists('deck-panel')) this.keep(this.add.image(W / 2 + 40, 330, 'deck-panel').setDisplaySize(CARGO * 100 + 40, 140));
     const cells = deck.map((_, i) => {
       const c = this.keep(this.add.rectangle(x0 + i * 100, 330, 90, 90, 0xffffff, 0.25).setStrokeStyle(2, 0xffffff, 0.6).setInteractive({ useHandCursor: true }));
       c.on('pointerup', () => {
         deck[i] = deck[i] === this.brush ? null : this.brush;
         const b = deck[i];
         c.setFillStyle(b ? PAINT[b] : 0xffffff, b ? 1 : 0.25).setStrokeStyle(b ? 4 : 2, b ? 0x2b2d42 : 0xffffff, b ? 1 : 0.6);
+        this.paintTile(c, b);
       });
       return c;
     });
