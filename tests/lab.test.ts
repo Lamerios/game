@@ -16,3 +16,23 @@ it('offers all four liquid demonstrations without random omissions',()=>{
     expect(p.why).toContain(mode);
   }
 });
+
+import { initialWater, pumpChallenges, pumpStroke, pumpFeedback, PUMP_GOAL } from '../src/games/lab/pump';
+it('conserves water, rejects reversed valves and permits pumping only on a connected route',()=>{
+  for(const inlet of [true,false])for(const outlet of [true,false])for(const pipe of [true,false]){
+    let water=initialWater();
+    for(let i=0;i<9;i++){
+      water=pumpStroke({inlet,outlet,pipe},water);
+      expect(water.tank+water.dock+water.spill).toBe(6);
+      expect(water.tank).toBeGreaterThanOrEqual(0);
+    }
+    expect(water.dock).toBe(inlet&&outlet&&pipe?6:0);
+    expect(water.spill).toBe(inlet&&outlet&&!pipe?6:0);
+  }
+  for(const challenge of pumpChallenges){
+    expect(pumpFeedback(challenge)).not.toBe('flow');
+    let water=initialWater();
+    for(let i=0;i<PUMP_GOAL;i++)water=pumpStroke({inlet:true,outlet:true,pipe:true},water);
+    expect(water.dock).toBe(PUMP_GOAL);
+  }
+});

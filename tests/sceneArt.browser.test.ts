@@ -91,9 +91,10 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await check("sm.getScene('Cabin').scene.start('Menu'); true");
     await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
     await check("sm.getScene('Menu').scene.start('Lab'); true");
-    const hub = "sm.isActive('Lab') && sm.getScene('Lab').children.list.filter(o=>o.getData?.('lab')).length===11";
+    const hub = "sm.isActive('Lab') && sm.getScene('Lab').children.list.filter(o=>o.getData?.('lab')).length===12";
     await until(hub);
-    for(let i=0;i<11;i++){
+    expect(await check("tx.exists('lab-pump') && tx.exists('lab-gears')")).toBe(true);
+    for(let i=0;i<12;i++){
       await click(430+i%3*317,232+Math.floor(i/3)*125);
       await until("sm.getScene('Lab').run != null");
       if(i<2){
@@ -101,6 +102,17 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
         await click(745,661);
         await until("sm.getScene('Lab').run == null");
         expect(await check("localStorage.getItem('lab-step-"+(i===0?'lift':'balance')+"')")).toBe('1');
+        await click(440,613);
+      }else if(i===11){
+        await click(820,661); // reversed outlet, no water flows
+        await delay(1100);
+        await click(745,568);
+        for(let stroke=0;stroke<3;stroke++){
+          await click(820,661);
+          await delay(1100);
+        }
+        await until("sm.getScene('Lab').run == null");
+        expect(await check("localStorage.getItem('lab-step-pump')")).toBe('1');
         await click(440,613);
       }else await click(1150,48);
       await until(hub);
