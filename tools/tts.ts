@@ -38,7 +38,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'audio');
 const MANIFEST = join(OUT, 'manifest.json');
 const ENDPOINT = 'https://tts.api.cloud.yandex.net/tts/v3/utteranceSynthesis';
-const CONCURRENCY = 12;
+const CONCURRENCY = 5;
 const MAX_UNITS = Number(process.env.TTS_MAX_UNITS ?? '2000');
 let spentUnits = 0;
 const units = (text: string) => Math.max(1, Math.ceil(text.length / 250));
@@ -95,7 +95,14 @@ async function synthesize(text: string, s: VoiceSettings, key: string): Promise<
     // Reserve every attempted request, including retries, before sending it.
     if (spentUnits + units(text) > MAX_UNITS) throw new Error('SpeechKit request budget exhausted');
     spentUnits += units(text);
-    const res = await fetch(ENDPOINT, { method: 'POST', headers: { Authorization: `Api-Key ${key}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(90000) });
+    let res: Response;
+    try {
+      res = await fetch(ENDPOINT, { method: 'POST', headers: { Authorization: `Api-Key ${key}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(90000) });
+    } catch (e) {
+      if (attempt >= 3) throw e;
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+      continue;
+    }
     if (res.ok) {
       const chunks: Buffer[] = [];
       for (const line of (await res.text()).split(/\r?\n/)) {
