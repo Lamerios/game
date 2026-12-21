@@ -126,20 +126,39 @@ export class GalleyScene extends Phaser.Scene {
     const bubble = this.keep(this.add.text(330, 150, '♪ ♪ ♪', { fontFamily: FONT, fontSize: '56px', color: '#3d2b1f', backgroundColor: '#ffffff', padding: { x: 20, y: 8 } }).setOrigin(0.5));
     if (!(await this.talk(phrase('kettle.galley.listen'), join(english('cook.need'), ...r.order.map((id) => english(id)))))) return false;
     bubble.destroy();
-    // Tray at the bottom, shelf with foods.
-    const tray = this.keep(this.add.rectangle(W / 2, 620, 560, 120, 0xced4da).setStrokeStyle(6, 0x495057));
-    void tray;
+    // An opaque, quiet display separates the choices from the illustrated kitchen.
+    // All food cards have identical treatment; the background never cues the answer.
     const picked: string[] = [];
     const t0 = Date.now();
     const cols = Math.ceil(r.shelf.length / 2);
+    const center = 700;
+    const step = 178;
+    const shelf = this.keep(this.add.graphics());
+    shelf.fillStyle(0x102e42, 0.96).fillRoundedRect(center - (cols * step + 30) / 2, 80, cols * step + 30, 392, 20);
+    shelf.lineStyle(3, 0xe9c78a).strokeRoundedRect(center - (cols * step + 30) / 2 + 4, 84, cols * step + 22, 384, 17);
+    const tray = this.keep(this.add.graphics());
+    tray.fillStyle(0x17384a, 0.94).fillRoundedRect(W / 2 - 291, 544, 582, 152, 20);
+    tray.lineStyle(3, 0xe9c78a).strokeRoundedRect(W / 2 - 287, 548, 574, 144, 17);
+    this.keep(this.add.text(W / 2, 530, 'Заказ', { fontFamily: FONT, fontSize: '27px', color: '#ffffff', stroke: '#17384a', strokeThickness: 6 }).setOrigin(0.5));
+    const slots = Array.from({ length: r.order.length }, (_, i) => {
+      const x = W / 2 + (i - (r.order.length - 1) / 2) * 126;
+      const slot = this.keep(this.add.rectangle(x, 620, 114, 114, 0xe2eff4).setStrokeStyle(3, 0x8eacba));
+      slot.setData('galleySlot', i);
+      return slot;
+    });
     let wrong = 0;
     let replays = 0;
     const done = new Promise<void>((resolve) => {
       r.shelf.forEach((id, i) => {
-        const x = 330 + (i % cols) * 150;
-        const y = 150 + Math.floor(i / cols) * 150;
-        const img = this.keep(this.add.image(x, y, `snake-${id}`).setDisplaySize(120, 120).setInteractive({ useHandCursor: true }));
-        img.on('pointerup', () => {
+        const row = Math.floor(i / cols);
+        const rowCount = Math.min(cols, r.shelf.length - row * cols);
+        const x = center + ((i % cols) - (rowCount - 1) / 2) * step;
+        const y = 180 + row * 188;
+        const card = this.keep(this.add.rectangle(x, y, 162, 162, 0xddebf2).setStrokeStyle(4, 0x7595a5).setInteractive({ useHandCursor: true }));
+        card.setData('galleyFood', id);
+        const img = this.keep(this.add.image(x, y, `snake-${id}`).setDisplaySize(136, 136));
+        // The entire tile accepts a tap, including its margins.
+        card.on('pointerup', () => {
           if (picked.includes(id) || picked.length >= r.order.length) return;
           voice.say(english(id));
           if (!r.order.includes(id)) {
@@ -149,8 +168,11 @@ export class GalleyScene extends Phaser.Scene {
             return;
           }
           picked.push(id);
-          img.disableInteractive();
-          this.tweens.add({ targets: img, x: W / 2 - 200 + (picked.length - 1) * 130, y: 620, displayWidth: 100, displayHeight: 100, duration: 400, ease: 'Back.easeOut' });
+          card.disableInteractive().setFillStyle(0x25495d).setStrokeStyle(3, 0x84bdad);
+          const slot = slots[picked.length - 1]!;
+          slot.setFillStyle(0xe2f4e9).setStrokeStyle(4, 0x2a9d8f);
+          img.setDepth(5);
+          this.tweens.add({ targets: img, x: slot.x, y: slot.y, displayWidth: 104, displayHeight: 104, angle: 0, duration: 400, ease: 'Back.easeOut' });
           if (picked.length === r.order.length) resolve();
         });
       });
