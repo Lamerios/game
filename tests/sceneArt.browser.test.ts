@@ -67,7 +67,7 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await check('window.sm = window.__game.scene; window.tx = window.__game.textures; true');
     expect(await check("tx.exists('art-bell') && tx.exists('piece-wk') && tx.exists('illustration-crew-heads')")).toBe(true);
     let prev = 'Menu';
-    for (const key of ['Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Feelings', 'Range', 'Race', 'Flight', 'Menu']) {
+    for (const key of ['Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Crew', 'Feelings', 'Snake', 'Parcel', 'Jam', 'Anchor', 'Logbook', 'Cabins', 'Torpedo', 'Range', 'Race', 'Flight', 'Menu']) {
       await check(`sm.getScene('${prev}').scene.start('${key}'); true`);
       await until(`sm.isActive('${key}') && sm.getScene('${key}').children.length > 2`);
       await delay(120);
@@ -77,6 +77,14 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
         expect(await check("sm.getScene('Shop').shelf")).toBe('cabin');
       }
       if (key === 'Cabin') expect(await check("tx.exists('illustration-captain-cabin') && sm.getScene('Cabin').spots.length > 10")).toBe(true);
+      if (key === 'Crew') {
+        expect(await check(`['seed','tea','cargo','storm'].every(s => [0,1,2].every(i => {
+          const card = sm.getScene('Crew').frame(s, i, -500, -500);
+          const found = card.list.some(o => o.texture?.key === 'illustration-story-cards' && o.frame.name === s + '-' + i);
+          card.destroy();
+          return found;
+        }))`)).toBe(true);
+      }
       if (key === 'Feelings') expect(await check("tx.exists('fe-general-proud') && tx.exists('fe-strelka-calm')")).toBe(true);
       if (key === 'MapPuzzle') expect(await check("tx.exists('illustration-parchment')")).toBe(true);
       if (key === 'Race' || key === 'Range') expect(await check(`window.__game.registry.get('sheet-ready-${key === 'Race' ? 'road' : 'toy'}-atlas')`)).toBe(true);
@@ -93,4 +101,4 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await server.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
-}, 90000);
+}, 120000);

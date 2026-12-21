@@ -22,7 +22,7 @@ export const SHEETS = {
   'road-atlas': { keys: ROAD, cols: 4, rows: 4 },
   'toy-atlas': { keys: TOYS, cols: 3, rows: 3 },
 };
-export const PLATES = ['captain-cabin', 'parchment', 'galley', 'market', 'slipway', 'mechanics', 'crew-heads'] as const;
+export const PLATES = ['captain-cabin', 'parchment', 'galley', 'market', 'slipway', 'mechanics', 'crew-heads', 'story-cards'] as const;
 type Plate = typeof PLATES[number];
 type Sheet = keyof typeof SHEETS;
 export function queuePicture(scene: Phaser.Scene, id: Plate | Sheet) {

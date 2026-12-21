@@ -8,7 +8,7 @@ import { COLORS as WORD_COLORS, levelForStage, PICTURES, upToLevel, byLevel } fr
 import { english, ENGLISH, join, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { planWords, recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { showProgress } from '../common/progressUi';
 import { mulberry32, type Rng } from '../common/rng';
@@ -85,6 +85,7 @@ export class TorpedoScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Загружаем трюм');
     const tex = (key: string, s: string, w: number, h: number) => {
       if (!this.textures.exists(key)) this.load.svg(key, toUri(s), { width: w, height: h });
     };

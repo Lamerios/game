@@ -143,7 +143,11 @@ export class MachineScene extends Phaser.Scene {
       const dir = c === '<' ? -1 : 1;
       g.lineStyle(16, 0x2b2d42).lineBetween(-dir * h, -h * 0.6, dir * h, h * 0.6);
       g.lineStyle(10, 0xb5651d).lineBetween(-dir * h, -h * 0.6, dir * h, h * 0.6);
-      g.fillStyle(0x2b2d42).fillCircle(dir * h, h * 0.6 + 2, 5);
+      g.lineStyle(3, 0xffcb78).lineBetween(-dir * h, -h * 0.6 - 3, dir * h, h * 0.6 - 3);
+      for (const k of [-0.8, 0.8]) {
+        g.fillStyle(0x492d17).fillCircle(dir * h * k, h * 0.6 * k, 5);
+        g.fillStyle(0xffdf87).fillCircle(dir * h * k, h * 0.6 * k - 1, 3);
+      }
     } else if (c === 'a' || c === 'b') {
       // A flipper: a paddle on a pin, tilted to the side it pushes to now.
       const dir = c === 'a' ? -1 : 1;
@@ -180,6 +184,11 @@ export class MachineScene extends Phaser.Scene {
       const color = CUP_COLORS[c % CUP_COLORS.length]!;
       const cup = this.keep(this.add.rectangle(fx, this.cupY, s * 0.78, 64, CUP_PAINT[color]).setStrokeStyle(5, 0x2b2d42));
       cup.setData('cup', c);
+      const rim = this.keep(this.add.graphics({ x: fx, y: this.cupY }));
+      rim.fillStyle(0x20190d, 0.22).fillRect(-s * 0.39, 20, s * 0.78, 10);
+      rim.fillStyle(0xffffff, 0.28).fillRect(-s * 0.32, -21, 6, 38);
+      rim.fillStyle(0x182430).fillRoundedRect(-s * 0.43, -37, s * 0.86, 13, 5);
+      rim.fillStyle(0xfbc266).fillRoundedRect(-s * 0.43 + 2, -35, s * 0.86 - 4, 7, 3);
       if (c === bellCup) {
         const b = this.textures.exists('art-bell')
           ? this.keep(this.add.image(fx, this.cupY + 2, 'art-bell').setDisplaySize(48, 48))
@@ -224,7 +233,13 @@ export class MachineScene extends Phaser.Scene {
   /** Rolls a ball and animates it; flippers on the way turn over. Returns the cup (-1: stopper). */
   private async roll(chute: number, slow = false): Promise<number | null> {
     const d = drop(this.board, chute);
-    const ball = this.keep(this.add.circle(this.x(chute), TOP - 40, this.cell * 0.17, 0xadb5bd).setStrokeStyle(4, 0x2b2d42).setDepth(5));
+    const radius = this.cell * 0.17;
+    const ball = this.keep(this.add.container(this.x(chute), TOP - 40, [
+      this.add.circle(2, 4, radius, 0x16152a, 0.35),
+      this.add.circle(0, 0, radius, 0x52728a).setStrokeStyle(3, 0x172939),
+      this.add.circle(-1, -2, radius * 0.82, 0xb5d9ed),
+      this.add.circle(-radius * 0.32, -radius * 0.4, radius * 0.32, 0xffffff),
+    ]).setDepth(5));
     const step = slow ? 420 : 260;
     const pts = d.path.map((p) => ({ x: this.x(p.col), y: p.row < this.rows ? this.y(p.row) : this.cupY - 10 }));
     for (let i = 0; i < pts.length; i++) {

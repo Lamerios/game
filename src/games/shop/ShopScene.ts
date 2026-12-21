@@ -804,6 +804,10 @@ export class ShopScene extends Phaser.Scene {
     o.add(this.add.circle(3, 4, look.r, 0x000000, 0.25));
     o.add(this.add.circle(0, 0, look.r, look.fill).setStrokeStyle(4, look.rim));
     o.add(this.add.circle(0, 0, look.r - 8, look.fill).setStrokeStyle(2, look.rim, 0.6));
+    const gleam = this.add.graphics();
+    gleam.lineStyle(3, 0xffffff, 0.72).beginPath().arc(0, 0, look.r - 4, 3.46, 4.98).strokePath();
+    gleam.lineStyle(3, 0x452008, 0.28).beginPath().arc(0, 0, look.r - 4, 0.32, 1.8).strokePath();
+    o.add(gleam);
     o.add(this.add.text(0, 0, String(c), { fontFamily: FONT, fontSize: `${Math.round(look.r * 0.9)}px`, color: look.text, fontStyle: 'bold' }).setOrigin(0.5));
     return o;
   }

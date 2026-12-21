@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { faceSvg, FACE_CHARS } from '../../art/emotions';
+import { portraitBase, queuePicture } from '../../art/sheets';
+import { EMOTIONS, STORIES } from './logic';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
@@ -6,7 +9,7 @@ import { startRun, track, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
 import { english, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { mulberry32, pick, type Rng } from '../common/rng';
 import { MAX_LEVEL, other, pickStory, planEmotions, scoreTom, shuffledFrames, type Chest, type Emotion, type EmotionTrial, type Story } from './logic';
@@ -68,6 +71,19 @@ export class CrewScene extends Phaser.Scene {
 
   constructor() {
     super('Crew');
+  }
+
+  preload() {
+    loadingHint(this, 'Собираем команду');
+    queuePicture(this, 'story-cards');
+    for (const char of FACE_CHARS) {
+      for (const emotion of EMOTIONS) {
+        const key = 'fe-' + char + '-' + emotion;
+        if (this.textures.exists(key)) continue;
+        const svg = faceSvg(char, emotion, portraitBase(this, char));
+        this.load.svg(key, 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg))), { width: 240, height: 240 });
+      }
+    }
   }
 
   create() {
@@ -146,12 +162,23 @@ export class CrewScene extends Phaser.Scene {
     const intro: Utterance[] = t.kind === 'word' ? [english(`emo.who.${t.emo}`)] : [phrase(`rumb.crew.sit.${t.sit}` as PhraseId), phrase('rumb.crew.feel')];
     if (t.kind === 'situation') this.keep(this.add.image(W / 2, 170, `char-${SIT_HERO[t.sit] ?? 'rumb'}`).setDisplaySize(150, 150));
     else this.keep(this.add.text(W / 2, 170, '?', { fontFamily: FONT, fontSize: '110px', color: '#3d2b1f' }).setOrigin(0.5));
+    // All options show the same character so the child must read the expression.
+    const hero = t.kind === 'situation' ? SIT_HERO[t.sit] : undefined;
+    const actor = FACE_CHARS.find(c => c === hero) ?? pick(this.rng, [...FACE_CHARS]);
+    const portraits = t.options.every(emo => this.textures.exists('fe-' + actor + '-' + emo));
     const colors = [...FACE_COLORS];
     const zones: Phaser.GameObjects.Zone[] = [];
     t.options.forEach((emo, i) => {
       const x = W / 2 + (i - 1) * 300;
       const g = this.keep(this.add.graphics({ x, y: 420 }));
-      drawFace(g, emo, 100, colors.splice(Math.floor(this.rng() * colors.length), 1)[0]!);
+      if (portraits) {
+        g.fillStyle(0x46240f, 0.24).fillRoundedRect(-111, -104, 222, 222, 28);
+        g.fillStyle(0xfff6de).fillRoundedRect(-111, -111, 222, 222, 28);
+        g.lineStyle(5, 0x854b20).strokeRoundedRect(-111, -111, 222, 222, 28);
+        this.keep(this.add.image(x, 420, 'fe-' + actor + '-' + emo).setDisplaySize(212, 212));
+      } else {
+        drawFace(g, emo, 100, colors.splice(Math.floor(this.rng() * colors.length), 1)[0]!);
+      }
       zones.push(this.keep(this.add.zone(x, 420, 220, 220).setData('emo', emo)));
     });
     if (!(await this.talk(...intro))) return false;
@@ -190,6 +217,14 @@ export class CrewScene extends Phaser.Scene {
     const g = this.add.graphics();
     c.add(this.add.rectangle(0, 0, 300, 240, 0xffffff).setStrokeStyle(6, 0x3d2b1f));
     c.add(g);
+    if (this.textures.exists('illustration-story-cards')) {
+      const sheet = this.textures.get('illustration-story-cards');
+      const frame = story + '-' + i;
+      // Inset by two pixels to keep adjacent panels out when a card tilts.
+      if (!sheet.has(frame)) sheet.add(frame, 0, i * 360 + 2, STORIES.indexOf(story) * 288 + 2, 356, 284);
+      c.add(this.add.image(0, 0, 'illustration-story-cards', frame).setDisplaySize(288, 228));
+      return c;
+    }
     if (story === 'seed') {
       g.fillStyle(0x8ecae6).fillRect(-144, -114, 288, 150).fillStyle(0x9c6644).fillRect(-144, 36, 288, 78);
       g.fillStyle(0x7f5539).fillEllipse(0, 40, 90, 30);
@@ -307,6 +342,10 @@ export class CrewScene extends Phaser.Scene {
     const at: Record<Chest, number> = { red: 420, blue: 860 };
     const chest = (c: Chest) => {
       const k = this.keep(this.add.container(at[c], 420));
+      if (this.textures.exists('obj-chest-' + c)) {
+        k.add(this.add.image(0, 0, 'obj-chest-' + c).setDisplaySize(220, 200));
+        return k;
+      }
       k.add(this.add.rectangle(0, 0, 220, 150, c === 'red' ? 0xe63946 : 0x277da1).setStrokeStyle(6, 0x2b2d42));
       k.add(this.add.rectangle(0, -60, 236, 40, c === 'red' ? 0xc1121f : 0x1d3557).setStrokeStyle(6, 0x2b2d42));
       k.add(this.add.rectangle(0, -36, 30, 30, 0xffd166).setStrokeStyle(4, 0x2b2d42));
