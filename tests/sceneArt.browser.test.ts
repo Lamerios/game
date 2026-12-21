@@ -90,6 +90,24 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await until("sm.isActive('Cabin')");
     await check("sm.getScene('Cabin').scene.start('Menu'); true");
     await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
+    await check("sm.getScene('Menu').scene.start('Lab'); true");
+    const hub = "sm.isActive('Lab') && sm.getScene('Lab').children.list.filter(o=>o.getData?.('lab')).length===11";
+    await until(hub);
+    for(let i=0;i<11;i++){
+      await click(430+i%3*317,232+Math.floor(i/3)*125);
+      await until("sm.getScene('Lab').run != null");
+      if(i<2){
+        await click(i===0?437:745,568);
+        await click(745,661);
+        await until("sm.getScene('Lab').run == null");
+        expect(await check("localStorage.getItem('lab-step-"+(i===0?'lift':'balance')+"')")).toBe('1');
+        await click(440,613);
+      }else await click(1150,48);
+      await until(hub);
+    }
+    await click(1150,48);
+    await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
+    expect(errors).toEqual([]);
     let prev = 'Menu';
     for (const key of ['Race', 'Flight', 'Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Crew', 'Feelings', 'Snake', 'Parcel', 'Jam', 'Anchor', 'Logbook', 'Cabins', 'Torpedo', 'Range', 'Menu']) {
       if (key === 'Galley') await check(`(() => {

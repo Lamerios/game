@@ -27,6 +27,7 @@ export interface Slot {
 
 export const SLOTS: Record<string, Slot> = {
   // On the bookshelf (shelf boards at y 196, 300, 404).
+  magnet: { x: 930, y: 272, size: 62 },
   sailboat: { x: 262, y: 152, size: 92, floor: 196 },
   trophy: { x: 352, y: 154, size: 86, floor: 196 },
   robot: { x: 262, y: 258, size: 84, floor: 300 },

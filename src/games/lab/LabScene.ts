@@ -54,6 +54,36 @@ export class LabScene extends Phaser.Scene {
       const x=430+(i%3)*317, y=232+Math.floor(i/3)*125;
       const b=button(this,x,y,names[s],()=>this.open(s),{w:294,h:100,color:i<2?0xa35b22:0x186471});
       b.setData('lab',s);
+      const title=b.list[1] as Phaser.GameObjects.Text;
+      title.setFontSize(29).setY(23);
+      const art=this.add.graphics({x,y:y-21});
+      art.lineStyle(4,0xffd484);
+      if(s==='gears') {
+        for(const x of [-15,15]){
+          art.strokeCircle(x,0,13).strokeCircle(x,0,4);
+          for(let j=0;j<8;j++){
+            const a=j*Math.PI/4;
+            art.lineBetween(x+13*Math.cos(a),13*Math.sin(a),x+17*Math.cos(a),17*Math.sin(a));
+          }
+        }
+      } else if(s==='balance'||s==='seesaw'){
+        art.fillStyle(0xffd484).fillTriangle(0,0,-13,17,13,17).lineBetween(-37,5,37,-9);
+        art.fillRect(-32,-9,12,12).fillRect(20,-20,12,12);
+      } else if(s==='liquid'||s==='lift'){
+        for(const x of [-23,11]){
+          art.strokeRect(x,-15,16,30).fillStyle(0x75eaff).fillRect(x+2,0,12,13);
+          if(s==='lift')art.lineBetween(x+8,-21,x+8,-3).lineBetween(x,-3,x+16,-3);
+        }
+        if(s==='lift')art.lineBetween(-15,15,19,15);
+      } else if(s==='magnet'){
+        art.lineStyle(10,0xff856d).beginPath().arc(0,0,14,0,Math.PI).strokePath().lineBetween(-14,0,-14,-17).lineBetween(14,0,14,-17);
+      } else if(s==='pulley'){
+        art.strokeCircle(0,-6,12).lineBetween(-12,-6,-12,16).lineBetween(12,-6,12,8).fillStyle(0xffce81).fillRect(4,6,16,12);
+      } else if(s==='wheels'){
+        for(const x of [-18,18])art.strokeCircle(x,0,15).strokeCircle(x,0,4);
+      } else if(s==='ramp'){
+        art.lineBetween(-32,-10,32,17).fillStyle(0xffd484).fillCircle(-10,-12,8);
+      } else this.add.image(x,y-21,s==='float'?'yacht-side':'art-icon-lab').setDisplaySize(46,42);
       if(step(s)) this.label(x+129,y-38,'★',24).setColor('#ffd675');
     });
     this.caption.setText(line('start').show);
@@ -73,7 +103,8 @@ export class LabScene extends Phaser.Scene {
   }
   private async experiment(s:MechKind,n:number) {
     const id=this.frame(names[s],false);
-    const level=1+n%(s==='pulley'?1:s==='wheels'?2:3);
+    const count=s==='pulley'?1:s==='wheels'?2:3;
+    const level=1+n%count;
     const p=makePuzzle(s,level,Math.random);
     this.add.image(215,399,'char-raccoon').setDisplaySize(262,262);
     this.label(215,510,'Опыт '+(n+1),31);
@@ -81,7 +112,7 @@ export class LabScene extends Phaser.Scene {
     run.ask(p.q);
     const alive=()=>id===this.epoch;
     const result=await one({
-      scene:this, alive, beep, ru:k=>phrase(k as PhraseId),
+      scene:this, alive, beep:(f,d)=>beep(this,f,d), ru:k=>phrase(k as PhraseId),
       wait:async ms=>{await new Promise<void>(r=>this.time.delayedCall(ms,r));return alive();},
       talk:async (...lines:Utterance[])=>{
         for(const u of lines){
