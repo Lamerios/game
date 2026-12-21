@@ -19,3 +19,6 @@ jobs:
           npx tsx tools/ru_clips.ts > /tmp/clips.json
           python3 tools/stress_check.py /tmp/all_accents.tsv /tmp/clips.json
       - run: npm run build
+      - name: Verify generated LiveTTS audio on migration branch
+        if: github.head_ref == 'codex/livetts-migration'
+        run: npx tsx tools/tts.ts --verify
