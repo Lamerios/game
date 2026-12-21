@@ -187,11 +187,11 @@ export class CrewScene extends Phaser.Scene {
     for (;;) {
       zones.forEach((z) => z.setInteractive({ useHandCursor: true }));
       const got = await this.tap<Emotion>((r) => zones.forEach((z) => z.once('pointerup', () => r(z.getData('emo') as Emotion))));
+      if (got === null || !this.sys.isActive()) return false;
       zones.forEach((z) => {
         z.removeAllListeners();
         z.disableInteractive();
       });
-      if (got === null || !this.sys.isActive()) return false;
       const ok = got === t.emo;
       this.run?.answer({ item: t.kind === 'word' ? `who-${t.emo}` : `sit-${t.sit}`, correct: ok, chosen: got, ms: Date.now() - t0, attempt: first ? 1 : 2, skill: t.kind === 'word' ? 'emotion_word' : 'emotion_situation' });
       if (first) {
@@ -378,6 +378,7 @@ export class CrewScene extends Phaser.Scene {
           chests[c].once('pointerup', () => resolve(c));
         }
       });
+      if (got === null || !this.sys.isActive()) return null;
       for (const c of ['red', 'blue'] as Chest[]) chests[c].removeAllListeners().disableInteractive();
       if (got) voice.say(english(`c-${got}`));
       return got ? { got, ms: Date.now() - t0 } : null;
