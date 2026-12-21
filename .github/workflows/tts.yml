@@ -1,4 +1,4 @@
-name: Voice-over (SpeechKit)
+name: Voice-over (SpeechKit LiveTTS)
 # Runs on push when phrases change (any branch), or by hand: Actions → "Voice-over (SpeechKit)" → Run workflow.
 # Needs the repository secret YANDEX_SPEECHKIT_API_KEY (Settings → Secrets and variables → Actions).
 # Synthesises only new or changed clips, then commits public/audio to the same branch.
@@ -13,21 +13,12 @@ on:
       - src/games/snake/logic.ts
       - src/core/dictionary.ts
       - tools/tts.ts
+      - tools/whole_clips.ts
       - tools/kokoro_tts.py
       - tools/stress_check.py
       - content/stress-ok.txt
       - .github/workflows/tts.yml
   workflow_dispatch:
-    inputs:
-      voice:
-        description: 'SpeechKit voice (alena, filipp, ermil, jane, …)'
-        default: 'alena'
-      emotion:
-        description: "Emotion ('good', 'neutral', or empty)"
-        default: 'good'
-      speed:
-        description: 'Speed (0.1–3.0)'
-        default: '0.9'
 permissions:
   contents: write
 concurrency:
@@ -55,9 +46,7 @@ jobs:
         id: needs
         run: npx tsx tools/tts.ts --needs | tee -a "$GITHUB_OUTPUT"
         env:
-          TTS_VOICE: ${{ inputs.voice || 'alena' }}
-          TTS_EMOTION: ${{ github.event_name == 'workflow_dispatch' && inputs.emotion || 'good' }}
-          TTS_SPEED: ${{ inputs.speed || '0.9' }}
+          TTS_MAX_UNITS: ${{ github.ref == 'refs/heads/codex/livetts-migration' && '1978' || '2000' }}
       - name: Check key
         id: key
         run: |
@@ -76,20 +65,35 @@ jobs:
           # torch 2.16 (2026-12-17) dropped torch.jit.script, which spaCy curated-transformers (via kokoro/misaki) still uses.
           pip install -q "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install -q "kokoro>=0.9.4" soundfile
-      - run: npm run tts
+      - name: Ensure ffmpeg
+        if: steps.key.outputs.ok == 'true' && steps.needs.outputs.speechkit != '0'
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - name: Generate missing audio
+        id: generate
+        run: npm run tts
         if: steps.key.outputs.ok == 'true'
         env:
           YANDEX_SPEECHKIT_API_KEY: ${{ secrets.YANDEX_SPEECHKIT_API_KEY }}
-          TTS_VOICE: ${{ inputs.voice || 'alena' }}
-          TTS_EMOTION: ${{ github.event_name == 'workflow_dispatch' && inputs.emotion || 'good' }}
-          TTS_SPEED: ${{ inputs.speed || '0.9' }}
+          TTS_MAX_UNITS: ${{ github.ref == 'refs/heads/codex/livetts-migration' && '1978' || '2000' }}
+      - name: Verify complete voice manifest
+        if: steps.generate.outcome == 'success'
+        run: npx tsx tools/tts.ts --verify
+      - name: Keep partial audio on migration branch if generation failed
+        if: failure() && steps.generate.outcome == 'failure' && github.ref == 'refs/heads/codex/livetts-migration'
+        run: |
+          git add public/audio
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898333+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Checkpoint incomplete LiveTTS migration; do not merge'
+          git push
       - name: Commit audio
-        if: steps.key.outputs.ok == 'true'
+        if: steps.generate.outcome == 'success'
         run: |
           git add public/audio
           if git diff --cached --quiet; then echo "No changes."; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898333+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Voice-over: regenerate SpeechKit clips"
+          git commit -m "Voice-over: regenerate LiveTTS clips"
           # Someone may have pushed to the branch while clips were being made: put the clips on top.
           for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done; exit 1

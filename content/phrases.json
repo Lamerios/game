@@ -1008,58 +1008,58 @@
   },
   "speakers": {
     "rumb": {
-      "voice": "jane",
-      "emotion": "good",
+      "voice": "sofia",
+      "emotion": "casual",
       "speed": "1.05",
-      "pitch": 1.5
+      "pitch": 1.05
     },
     "kettle": {
-      "voice": "zahar",
-      "emotion": "good",
+      "voice": "vasily",
+      "emotion": "support",
+      "speed": "0.95",
+      "pitch": 0.95
+    },
+    "raccoon": {
+      "voice": "denis",
+      "emotion": "casual",
+      "speed": "1.0",
+      "pitch": 1.02
+    },
+    "blot": {
+      "voice": "sergey",
+      "emotion": "support",
       "speed": "0.95",
       "pitch": 0.9
     },
-    "raccoon": {
-      "voice": "ermil",
-      "emotion": "good",
-      "speed": "1.05",
-      "pitch": 1.2
-    },
-    "blot": {
-      "voice": "filipp",
-      "emotion": "",
-      "speed": "0.85",
-      "pitch": 0.6
-    },
     "walrus": {
-      "voice": "madirus",
-      "emotion": "",
-      "speed": "0.85",
-      "pitch": 0.5
+      "voice": "vasily",
+      "emotion": "support",
+      "speed": "0.9",
+      "pitch": 0.9
     },
     "general": {
-      "voice": "zahar",
-      "emotion": "neutral",
-      "speed": "0.8",
-      "pitch": 0.7
+      "voice": "denis",
+      "emotion": "formal",
+      "speed": "0.95",
+      "pitch": 0.9
     },
     "strelka": {
-      "voice": "omazh",
-      "emotion": "neutral",
-      "speed": "1.1",
-      "pitch": 1.6
+      "voice": "vera",
+      "emotion": "casual",
+      "speed": "1.0",
+      "pitch": 1.05
     },
     "beard": {
-      "voice": "filipp",
-      "emotion": "",
-      "speed": "0.85",
-      "pitch": 0.8
+      "voice": "sergey",
+      "emotion": "support",
+      "speed": "0.9",
+      "pitch": 0.95
     },
     "magpie": {
-      "voice": "omazh",
-      "emotion": "evil",
+      "voice": "sofia",
+      "emotion": "casual",
       "speed": "1.15",
-      "pitch": 1.8
+      "pitch": 1.1
     }
   },
   "english": {
