@@ -735,7 +735,7 @@ export class RaceScene extends Phaser.Scene {
     this.events.once('shutdown', cleanup);
     this.load.on('progress', progress);
     this.load.once('complete', ready);
-    for (const w of words) this.load.image('snake-' + w.id, import.meta.env.BASE_URL + 'snake/' + w.id + '.webp', { timeout: 10000 });
+    for (const w of words) this.load.image('snake-' + w.id, import.meta.env.BASE_URL + 'snake/' + w.id + '.webp', { responseType: 'blob', timeout: 10000 });
     this.load.start();
   }
 

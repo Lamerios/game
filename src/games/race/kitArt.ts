@@ -93,8 +93,15 @@ const CAR_SPOTS: Record<Car['shape'], CarSpots> = {
   },
 };
 
+const FLEET_CARS: typeof CAR_SPOTS = {
+  formula: { ...CAR_SPOTS.formula, lights: [[104, 79], [296, 79]], spoiler: { y: 77, w: 136, post: 0 }, bumper: [108, 213, 184, 14] },
+  super: { ...CAR_SPOTS.super, tyres: [[12, 161, 58, 75], [330, 161, 58, 75]], bumper: [49, 201, 302, 14], lights: [[176, 46], [224, 46]] },
+  rally: { ...CAR_SPOTS.rally, tyres: [[18, 175, 63, 74], [319, 175, 63, 74]], lights: [[130, 36], [176, 36], [224, 36], [270, 36]] },
+  buggy: { ...CAR_SPOTS.buggy, tyres: [[6, 127, 83, 127], [311, 127, 83, 127]], bumper: [101, 190, 198, 13], stars: [[144, 170], [256, 170]] },
+};
+
 function carPart(c: Car, p: Part): string {
-  const k = CAR_SPOTS[c.shape];
+  const k = bodies.has(c.id) ? FLEET_CARS[c.shape] : CAR_SPOTS[c.shape];
   const big = p.size !== 'small';
   switch (p.kind) {
     case 'wheels':
@@ -180,6 +187,15 @@ const PLANE_SPOTS: Record<Plane['shape'], PlaneSpots> = {
   jet: { wing: { y: 156, span: 188, t: 11, dih: -14 }, fins: [[CX - 68, 40], [CX + 68, 40]], props: [], engines: [[CX - 24, 160, 19], [CX + 24, 160, 19]] },
 };
 
+// Rear-view wing centres and engine hubs in the 420 × 260 painted cells.
+const FLEET_SPOTS: typeof PLANE_SPOTS = {
+  prop: { wing: { y: 149, span: 199, t: 16, dih: 5 }, fins: [[CX, 16]], props: [[CX, 135, 93]], engines: [] },
+  biplane: { wing: { y: 71, span: 196, t: 15, dih: -3 }, fins: [[CX, 16]], props: [[CX, 140, 90]], engines: [] },
+  sea: { wing: { y: 106, span: 197, t: 12, dih: 2 }, fins: [[CX, 14]], props: [[CX, 125, 90]], engines: [] },
+  twin: { wing: { y: 149, span: 198, t: 13, dih: 3 }, fins: [[CX, 32]], props: [[128, 117, 56], [292, 117, 56]], engines: [[128, 117, 18], [292, 117, 18]] },
+  jet: { wing: { y: 172, span: 194, t: 14, dih: 5 }, fins: [[CX, 16]], props: [], engines: [[CX, 181, 29]] },
+};
+
 /** A point on the wing at a share `f` of the half span, on side `side`. */
 function onWing(w: PlaneSpots['wing'], side: number, f: number): [number, number] {
   return [CX + side * w.span * f, w.y - w.dih * f];
@@ -187,7 +203,7 @@ function onWing(w: PlaneSpots['wing'], side: number, f: number): [number, number
 
 /** Parts drawn under the plane (the propeller blades turn behind the wings) and over it. */
 function planePart(pl: Plane, p: Part): { under: string; over: string } {
-  const k = PLANE_SPOTS[pl.shape];
+  const k = bodies.has(pl.id) ? FLEET_SPOTS[pl.shape] : PLANE_SPOTS[pl.shape];
   const big = p.size !== 'small';
   const w = k.wing;
   switch (p.kind) {

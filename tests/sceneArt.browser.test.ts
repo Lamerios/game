@@ -105,9 +105,32 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
           expect(await check("tx.exists('race-plane-p-red')")).toBe(false);
           expect(await check("tx.getTextureKeys().filter(k=>k.startsWith('snake-')).length")).toBeLessThan(100);
         }
-        await check(`window.route = sm.getScene('${key}'); route.startRace(0); true`);
-        await until("!!route.car && route.rows.length === 9");
-        expect(await check("route.rows.every(row => row.cards.every(c => tx.exists('snake-' + c.word) || tx.exists('race-' + c.word)))")).toBe(true);
+        await check(`window.route = sm.getScene('${key}'); true`);
+        for (let track = 0; track < (key === 'Race' ? 3 : 4); track++) {
+          await check(`route.startRace(${track}); true`);
+          await until("!!route.car && route.rows.length === 9");
+          expect(await check("route.rows.every(row => row.cards.every(c => /^n[0-9]+$/.test(c.word) || tx.exists('snake-' + c.word) || tx.exists('race-' + c.word)))")).toBe(true);
+        }
+        // Exercise the real workshop SVG compositor for every vehicle, including all five slots.
+        await check(`window.kitsDone = false;
+          Promise.all(['kitArt','kit'].map(name => import(new URL('src/games/race/' + name + '.ts', document.baseURI).href)))
+            .then(async ([art, kit]) => {
+              const air = '${key}' === 'Flight';
+              const prefix = '${prefix}';
+              for (const key of tx.getTextureKeys().filter(k => k.startsWith(prefix))) {
+                const v = art.vehicleInfo(air, key.slice(prefix.length));
+                const parts = kit.kitPlan(air ? 'plane' : 'car', v.shape, v.index).map(k => kit.allVariants(k)[0]);
+                const svg = v.draw(parts);
+                if (parts.length !== 5 || !svg.includes('<image ') || svg.includes('NaN')) throw Error(key);
+                const img = new Image();
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+                await img.decode();
+              }
+              window.kitsDone = true;
+            }).catch(e => { window.kitsDone = String(e) });
+          true`);
+        await until('!!window.kitsDone');
+        expect(await check('window.kitsDone')).toBe(true);
       }
       if (key === 'Shop') {
         await until("sm.getScene('Shop').mode === 'shelf' && sm.getScene('Shop').shelfLayer.length > 0");
