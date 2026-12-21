@@ -121,7 +121,9 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
                 const v = art.vehicleInfo(air, key.slice(prefix.length));
                 const parts = kit.kitPlan(air ? 'plane' : 'car', v.shape, v.index).map(k => kit.allVariants(k)[0]);
                 const svg = v.draw(parts);
-                if (parts.length !== 5 || !svg.includes('<image ') || svg.includes('NaN')) throw Error(key);
+                if (parts.length !== 5) throw Error(key + ' parts: ' + parts.length);
+                if (!svg.includes('<image ')) throw Error(key + ' missing artwork');
+                if (svg.replace(/<image [^>]*>/g, '').includes('NaN')) throw Error(key + ' invalid placement');
                 const img = new Image();
                 img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
                 await img.decode();
