@@ -545,7 +545,9 @@ export class MenuScene extends Phaser.Scene {
 
     const goal = goalOf(shop, total, loadPrizes());
     const sy = y + 70;
-    const btn = this.add.container(x, sy);
+    // The swipe zone starts at y=143 and overlaps both pills. Draw and hit-test
+    // them above the carousel (5–30), below modal panels (800).
+    const btn = this.add.container(x, sy).setDepth(40);
     const bg = this.add.graphics();
     const ready = goal && !goal.missing;
     bg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
@@ -553,19 +555,19 @@ export class MenuScene extends Phaser.Scene {
     bg.lineStyle(4, 0x14365a).strokeRoundedRect(-100, -26, 200, 52, 26);
     const label = goal ? (goal.missing ? `🐷 Лавка · ещё ${goal.missing}` : '🐷 Лавка · хватает!') : '🛒 Лавка';
     btn.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: goal ? '21px' : '26px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
-    btn.setSize(200, 52).setInteractive({ useHandCursor: true });
+    btn.setSize(206, 54).setInteractive({ useHandCursor: true });
     btn.on('pointerup', () => this.openShop('button'));
     if (ready) this.tweens.add({ targets: btn, scale: 1.08, yoyo: true, repeat: -1, duration: 520 });
 
     // The captain's cabin: the things bought, each opens its game.
     const cy = sy + 62;
-    const cab = this.add.container(x, cy);
+    const cab = this.add.container(x, cy).setDepth(40);
     const cg = this.add.graphics();
     cg.fillStyle(0x0b2233, 0.35).fillRoundedRect(-100, -22, 200, 52, 26);
     cg.fillStyle(0x1b4965).fillRoundedRect(-100, -26, 200, 52, 26);
     cg.lineStyle(4, 0xffd166).strokeRoundedRect(-100, -26, 200, 52, 26);
     cab.add([cg, this.add.text(0, 0, '🛏 Моя каюта', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
-    cab.setSize(200, 52).setInteractive({ useHandCursor: true });
+    cab.setSize(208, 60).setInteractive({ useHandCursor: true });
     cab.on('pointerup', () => this.openCabin());
   }
 

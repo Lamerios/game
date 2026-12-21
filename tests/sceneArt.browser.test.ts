@@ -66,6 +66,30 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await until("window.__game?.scene.isActive('Menu')");
     await check('window.sm = window.__game.scene; window.tx = window.__game.textures; true');
     expect(await check("tx.exists('art-bell') && tx.exists('piece-wk') && tx.exists('illustration-crew-heads')")).toBe(true);
+    // Send browser input through Phaser's real hit test, accounting for letterboxing.
+    async function click(x: number, y: number) {
+      const point = await check(`(() => {
+        const r = window.__game.canvas.getBoundingClientRect();
+        return { x: r.left + r.width * ${x} / 1280, y: r.top + r.height * ${y} / 720 };
+      })()`) as { x: number; y: number };
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', buttons: 0, clickCount: 1 });
+    }
+    await click(640, 370);
+    for (const [x, y] of [[1060, 190], [1152, 190], [1244, 190], [1090, 168], [1090, 212]] as const) {
+      await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
+      await click(x, y);
+      await until("sm.isActive('Cabin') && sm.getScene('Cabin').spots.length > 10");
+      await click(1190, 40);
+    }
+    await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
+    await click(1090, 148);
+    await until("sm.isActive('Shop') && sm.getScene('Shop').mode === 'shelf'");
+    await click(640, 118);
+    await until("sm.isActive('Cabin')");
+    await check("sm.getScene('Cabin').scene.start('Menu'); true");
+    await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
     let prev = 'Menu';
     for (const key of ['Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Crew', 'Feelings', 'Snake', 'Parcel', 'Jam', 'Anchor', 'Logbook', 'Cabins', 'Torpedo', 'Range', 'Race', 'Flight', 'Menu']) {
       await check(`sm.getScene('${prev}').scene.start('${key}'); true`);
