@@ -1,12 +1,12 @@
 {
   "$comment": "Every spoken line. '+' marks the stressed vowel for SpeechKit and is hidden on screen; every word of two or more syllables needs one (or ё). Slots: {n} — number in nominative, {n:gen} — genitive, {n:fem} — feminine (одна, две), {t:text} — free text stressed from \"stress\", {l:letter} — a letter by its name from \"letters\". Run `npm run tts` after editing.",
   "phrases": {
-    "raccoon.lab.pump": "Нап+олни шлюз до зелёной черт+ы. Поверн+и кл+апаны так, чт+обы вод+а шла из б+ака к шлюзу. Соедин+и тр+убы и кач+ай!",
+    "raccoon.lab.pump": "Нап+олни шлюз до зелёной черт+ы. Поверн+и кл+апаны так, чт+обы вод+а шла из б+ака в шлюз. Соедин+и тр+убы и кач+ай!",
     "raccoon.lab.inlet": "Вод+а не м+ожет войт+и в нас+ос. Поверн+и вх+одный кл+апан.",
     "raccoon.lab.outlet": "Вод+а не м+ожет в+ыйти из нас+оса. Поверн+и выходн+ой кл+апан.",
     "raccoon.lab.leak": "Вод+а утек+ает в щель! Соедин+и тр+убы.",
     "raccoon.lab.flow": "Вод+а идёт в шлюз. Кл+апан пропуск+ает её т+олько в одн+у ст+орону. Кач+ай ещё!",
-    "raccoon.lab.filled": "Получ+илось! Нас+ос перемест+ил в+оду из б+ака в шлюз. Кл+апаны не дал+и ей верн+уться.",
+    "raccoon.lab.filled": "Получ+илось! Нас+ос перемест+ил в+оду из б+ака в шлюз. Кл+апаны не д+али ей верн+уться.",
     "raccoon.lab.empty": "Бак пуст. Нажм+и «Снач+ала», чт+обы вновь нап+олнить ег+о.",
     "rumb.menu.game.lab": "Лаборат+ория Б+олтика! Проведём +опыты?",
     "raccoon.lab.start": "В+ыбери +опыт. Ты всё пров+еришь сам!",
