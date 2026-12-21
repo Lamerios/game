@@ -392,7 +392,7 @@ function buildStage(sc: Phaser.Scene, st: Add, s: Setup): Stage {
         }
         const body=gfx();
         const wheels=[gfx(),gfx()];
-        const counter=st(sc.add.text(1177,fy-110,'',{fontFamily:FONT,fontSize:'22px',color:'#ffffff',backgroundColor:'#17374a',padding:{x:6,y:3}}).setOrigin(.5));
+        const counter=st(sc.add.text(1177,fy-127,'',{fontFamily:FONT,fontSize:'22px',color:'#ffffff',backgroundColor:'#17374a',padding:{x:6,y:3}}).setOrigin(.5));
         const render=(x:number,theta:number)=>{
           const axleY=fy-radius+offset*Math.sin(theta);
           const axleX=x+offset*Math.cos(theta);
@@ -751,6 +751,7 @@ export async function one(host: Pick<Host, 'scene' | 'alive' | 'talk' | 'ru' | '
     const ic = sc.add.graphics();
     drawOpt(ic, o);
     const c = st(sc.add.container(x, 600, [bg, ic, ring]).setSize(cw, 160).setInteractive({ useHandCursor: true }));
+    if(o.t==='wheel') c.setData('wheelLane',o.lane);
     const mark = (color: number) => ring.clear().lineStyle(8, color).strokeRoundedRect(-cw / 2, -80, cw, 160, 18);
     mark(0x8d99ae);
     return { c, mark };
@@ -781,6 +782,7 @@ export async function one(host: Pick<Host, 'scene' | 'alive' | 'talk' | 'ru' | '
   if (!(await host.talk(host.ru(pz.q)))) return off(), undefined;
   const t0 = sc.time.now;
   ready = true;
+  for(const card of cards)card.c.setData('answerReady',true);
   const cancel = () => picked(-1);
   sc.events.once('shutdown', cancel);
   signal?.addEventListener('abort',cancel,{once:true});
