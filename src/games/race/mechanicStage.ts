@@ -699,7 +699,7 @@ export async function mechanicTasks(host: Host, run: number, add: Add, progress:
   return host.alive(run);
 }
 
-export async function one(host: Pick<Host, 'scene' | 'alive' | 'talk' | 'ru' | 'wait' | 'beep'>, run: number, add: Add, pz: Puzzle, first?: boolean): Promise<{ ok: boolean; ms: number } | undefined> {
+export async function one(host: Pick<Host, 'scene' | 'alive' | 'talk' | 'ru' | 'wait' | 'beep'>, run: number, add: Add, pz: Puzzle, first?: boolean, signal?: AbortSignal): Promise<{ ok: boolean; ms: number } | undefined> {
   const sc = host.scene;
   const stage: Phaser.GameObjects.GameObject[] = [];
   const st: Add = (g) => {
@@ -753,8 +753,11 @@ export async function one(host: Pick<Host, 'scene' | 'alive' | 'talk' | 'ru' | '
   ready = true;
   const cancel = () => picked(-1);
   sc.events.once('shutdown', cancel);
+  signal?.addEventListener('abort',cancel,{once:true});
+  if(signal?.aborted)cancel();
   const i = await choice;
   sc.events.off('shutdown', cancel);
+  signal?.removeEventListener('abort',cancel);
   off();
   if (i < 0 || !host.alive(run)) return undefined;
   const ms = Math.round(sc.time.now - t0);

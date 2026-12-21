@@ -18,6 +18,7 @@ export const ROAD = ['tree', 'traffic', 'cone', 'cloud', 'moon', 'sun', 'wrench'
 export const TOYS = ['water', 'bubble', 'twins', 'cannon', 'blaster', 'confetti', 'mortar', 'golden']
   .map(name => 'range-w-' + name).concat('range-bottle');
 export const SHEETS = {
+  'lab-atlas': { keys: ['lab-gears','lab-seesaw','lab-ramp','lab-float','lab-magnet','lab-wrench','lab-wheels','lab-pulley','lab-liquid','lab-lift','lab-balance','lab-pump'], cols: 4, rows: 3 },
   'parcel-atlas': { keys: ['parcel-boat', 'parcel-car', 'parcel-bus', 'parcel-train', 'parcel-camel', 'parcel-sled', 'parcel-helicopter', 'parcel-plane', 'parcel-package', 'parcel-hut', 'parcel-cactus', 'parcel-fir', 'parcel-mountain', 'parcel-cloud', 'parcel-waves', 'parcel-rails'], cols: 4, rows: 4 },
   'deck-atlas': { keys: ['deck-block', 'deck-floor', 'deck-frame', 'deck-ruler', 'deck-yacht', 'deck-chain', 'deck-card', 'deck-panel', 'deck-medallion'], cols: 3, rows: 3 },
   'marine-atlas': { keys: ['marine-ship', 'marine-shot', 'marine-cloud', 'jam-yacht', 'jam-short', 'jam-long', 'marine-marble', 'snake-head-rich', 'snake-scale-rich'], cols: 3, rows: 3 },

@@ -7,9 +7,11 @@ import { goHome } from '../common/home';
 import { beep } from '../common/beep';
 import { makePuzzle, KINDS, type MechKind } from '../race/mechanic';
 import { one } from '../race/mechanicStage';
+import { queuePicture, installSheet } from '../../art/sheets';
+import { pumpBench } from './pumpBench';
 import { lift, areas, loads, weights, tilt } from './model';
 
-const names = { gears:'Шестерёнки', seesaw:'Качели', ramp:'Горки', float:'На воде', magnet:'Магнит', wrench:'Ключ', wheels:'Колёса', pulley:'Блок', liquid:'Жидкости', lift:'Подъёмник', balance:'Балансир' };
+const names = { gears:'Шестерёнки', seesaw:'Качели', ramp:'Горки', float:'На воде', magnet:'Магнит', wrench:'Ключ', wheels:'Колёса', pulley:'Блок', liquid:'Жидкости', lift:'Подъёмник', balance:'Балансир', pump:'Насосная' };
 type Station = keyof typeof names;
 const line = (id: string) => phrase(('raccoon.lab.' + id) as PhraseId);
 const key = (s: Station) => 'lab-step-' + s;
@@ -19,15 +21,20 @@ function step(s: Station) {
 }
 export class LabScene extends Phaser.Scene {
   private epoch = 0;
+  private abort = new AbortController();
   private run?: Run;
   private caption!: Phaser.GameObjects.Text;
   constructor() { super('Lab'); }
+  preload() { queuePicture(this,'lab-atlas'); }
   create() {
+    installSheet(this,'lab-atlas');
     this.events.once('shutdown', () => this.cancel());
     this.menu();
   }
   private cancel() {
     this.epoch++;
+    this.abort.abort();
+    this.abort=new AbortController();
     voice.stop();
     this.run?.end({completed:false});
     this.run = undefined;
@@ -40,7 +47,7 @@ export class LabScene extends Phaser.Scene {
     this.tweens.killAll();
     this.children.removeAll(true);
     this.add.image(640,360,'art-workshop').setDisplaySize(1280,720);
-    this.add.rectangle(640,360,1280,720,0x082436,.65);
+    this.add.rectangle(640,360,1280,720,0x082436,.38);
     this.label(640,48,title,41);
     button(this,1150,48,home?'Домой':'Назад',()=>home?goHome(this):this.menu(),{w:210,h:70,color:0x256375});
     this.caption=this.label(640,133,'',26).setWordWrapWidth(1180).setDepth(10);
@@ -49,13 +56,19 @@ export class LabScene extends Phaser.Scene {
   private menu() {
     this.frame('Лаборатория Болтика',true);
     this.add.image(145,380,'char-raccoon').setDisplaySize(270,270);
-    const topics:Station[]=['lift','balance',...KINDS];
+    const topics:Station[]=['lift','balance',...KINDS,'pump'];
     topics.forEach((s,i)=>{
       const x=430+(i%3)*317, y=232+Math.floor(i/3)*125;
       const b=button(this,x,y,names[s],()=>this.open(s),{w:294,h:100,color:i<2?0xa35b22:0x186471});
       b.setData('lab',s);
       const title=b.list[1] as Phaser.GameObjects.Text;
       title.setFontSize(29).setY(23);
+      const sprite='lab-'+s;
+      if(this.textures.exists(sprite)){
+        this.add.image(x,y-20,sprite).setDisplaySize(62,62);
+        if(step(s)) this.label(x+129,y-38,'★',24).setColor('#ffd675');
+        return;
+      }
       const art=this.add.graphics({x,y:y-21});
       art.lineStyle(4,0xffd484);
       if(s==='gears') {
@@ -93,6 +106,7 @@ export class LabScene extends Phaser.Scene {
   private open(s:Station) {
     const n=step(s);
     if(s==='lift'||s==='balance') this.build(s,n);
+    else if(s==='pump') this.pump(n);
     else void this.experiment(s,n);
   }
   private finish(s:Station,n:number,ok:boolean) {
@@ -102,12 +116,24 @@ export class LabScene extends Phaser.Scene {
     button(this,850,613,ok?'Дальше':'Ещё раз',()=>this.open(s),{w:320,h:82,color:0x14735f});
     button(this,440,613,'К опытам',()=>this.menu(),{w:310,h:82});
   }
+  private pump(n:number) {
+    const id=this.frame(names.pump,false);
+    this.add.image(145,365,'char-raccoon').setDisplaySize(250,250);
+    if(this.textures.exists('lab-pump'))this.add.image(145,218,'lab-pump').setDisplaySize(110,110);
+    const run=this.run=startRun('lab',{station:'pump',level:n%4+1});
+    run.ask('pump-'+n%4);
+    pumpBench({scene:this,level:n,alive:()=>id===this.epoch,
+      say:k=>{const u=line(k);this.caption.setText(u.show);voice.say(u);},
+      answer:(correct,chosen)=>run.answer({item:'pump-'+n%4,correct,chosen,skill:'pump',level:n%4+1}),
+      finish:()=>this.finish('pump',n,true)});
+  }
   private async experiment(s:MechKind,n:number) {
     const id=this.frame(names[s],false);
     const count=s==='pulley'?1:s==='wheels'?2:3;
     const level=s==='liquid'?[1,2,2,3][n%4]!:1+n%count;
     const p=makePuzzle(s,level,Math.random,s==='liquid'?(['conserve','vessels','oil','holes'] as const)[n%4]:undefined);
     this.add.image(215,399,'char-raccoon').setDisplaySize(262,262);
+    if(this.textures.exists('lab-'+s)) this.add.image(215,218,'lab-'+s).setDisplaySize(94,94);
     this.label(215,540,'Опыт '+(n+1),31);
     const run=this.run=startRun('lab',{station:s,level});
     run.ask(p.q);
@@ -124,7 +150,7 @@ export class LabScene extends Phaser.Scene {
         }
         return alive();
       }
-    },id,o=>o,p);
+    },id,o=>o,p,undefined,this.abort.signal);
     if(!result||!alive()) return;
     run.answer({item:p.q,correct:result.ok,ms:result.ms,level,skill:s});
     this.finish(s,n,result.ok);
@@ -138,7 +164,8 @@ export class LabScene extends Phaser.Scene {
     const say=(k:string)=>{const u=line(k);this.caption.setText(u.show);voice.say(u);};
     say(s);
     this.add.image(140,365,'char-raccoon').setDisplaySize(250,250);
-    this.add.rectangle(763,350,958,326,0x10374c,.97).setStrokeStyle(4,0xe6b871);
+    this.add.rectangle(763,350,958,326,0x12374c,.88).setStrokeStyle(4,0xe6b871);
+    if(this.textures.exists('lab-'+s)) this.add.image(140,224,'lab-'+s).setDisplaySize(105,105);
     const g=this.add.graphics();
     const crates=Array.from({length:4},()=>this.add.image(0,0,'crate').setDisplaySize(43,43));
     const boxes=(x:number,y:number,count:number,offset=0)=>{
@@ -159,9 +186,11 @@ export class LabScene extends Phaser.Scene {
           g.fillStyle(0xffc15e).fillRoundedRect(x-width/2-5,top-12,width+10,16,5);
           g.fillStyle(0xffffff,.32).fillRect(x-width/2+7,top+6,7,456-top);
         }
+        g.fillStyle(0xffcc79).fillRoundedRect(438,468,120,14,4).fillRoundedRect(877,468,196,14,4);
         g.fillStyle(0xd95d47).fillRoundedRect(437,piston-29,116,16,6);
-        g.lineStyle(4,0x78ed98).lineBetween(807,381-load.height,1150,381-load.height);
-        g.fillStyle(0xf0af56).fillRoundedRect(884,y-18,182,8,4);
+        g.lineStyle(4,0x78ed98).lineBetween(807,375-load.height,1150,381-load.height);
+        g.fillStyle(0xc4934e).fillRoundedRect(884,y-18,182,10,4);
+        g.lineStyle(2,0xf7d58d).strokeRoundedRect(884,y-18,182,10,4);
         boxes(975,y-18,load.weight);
       }else{
         const load=weights[i]!, side=tilt(i,choice+1);
