@@ -18,12 +18,14 @@ export const ROAD = ['tree', 'traffic', 'cone', 'cloud', 'moon', 'sun', 'wrench'
 export const TOYS = ['water', 'bubble', 'twins', 'cannon', 'blaster', 'confetti', 'mortar', 'golden']
   .map(name => 'range-w-' + name).concat('range-bottle');
 export const SHEETS = {
+  'marine-atlas': { keys: ['marine-ship', 'marine-shot', 'marine-cloud', 'jam-yacht', 'jam-short', 'jam-long', 'marine-marble', 'snake-head-rich', 'snake-scale-rich'], cols: 3, rows: 3 },
+  'mechanism-atlas': { keys: ['machine-ramp', 'machine-flipper', 'machine-stop', 'machine-funnel', 'machine-cup', 'machine-ball', 'machine-board', 'machine-bell', 'machine-pipe'], cols: 3, rows: 3 },
   'town-atlas': { keys: ['race-garage', 'race-hangar', ...Array.from({length: 7}, (_, i) => 'town-' + i)], cols: 3, rows: 3 },
   'voyage-atlas': { keys: VOYAGE, cols: 8, rows: 8 },
   'road-atlas': { keys: ROAD, cols: 4, rows: 4 },
   'toy-atlas': { keys: TOYS, cols: 3, rows: 3 },
 };
-export const PLATES = ['cars-atlas', 'planes-atlas', 'captain-cabin', 'parchment', 'galley', 'market', 'slipway', 'mechanics', 'crew-heads', 'story-cards'] as const;
+export const PLATES = ['sub-deck', 'cars-atlas', 'planes-atlas', 'captain-cabin', 'parchment', 'galley', 'market', 'slipway', 'mechanics', 'crew-heads', 'story-cards'] as const;
 type Plate = typeof PLATES[number];
 type Sheet = keyof typeof SHEETS;
 export function queuePicture(scene: Phaser.Scene, id: Plate | Sheet) {

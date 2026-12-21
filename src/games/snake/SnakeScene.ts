@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { queuePicture, installSheet } from '../../art/sheets';
 import { richBackdrop } from '../../art/rich';
 import { loadGame } from '../../core/progress';
 import { skinById, type Skin } from '../common/collections';
@@ -140,6 +141,9 @@ export class SnakeScene extends Phaser.Scene {
   private repeats = 0;
   private stats: Record<string, number> = {};
   private snake!: Phaser.GameObjects.Graphics;
+  private richSegments: Phaser.GameObjects.Image[] = [];
+  private richHead?: Phaser.GameObjects.Image;
+  private richMask?: Phaser.Display.Masks.GeometryMask;
   private slots: Phaser.GameObjects.GameObject[] = [];
   private card!: Phaser.GameObjects.Container;
   private pad: Phaser.GameObjects.Container[] = [];
@@ -155,10 +159,14 @@ export class SnakeScene extends Phaser.Scene {
 
   preload() {
     loadingHint(this, 'Готовим поляну');
+    queuePicture(this, 'marine-atlas');
     preloadWordPictures(this, WORDS.map((w) => w.id));
   }
 
   create() {
+    installSheet(this, 'marine-atlas');
+    this.richSegments = [];
+    this.richHead = undefined;
     this.rng = mulberry32(Date.now() & 0xffffffff);
     this.stats = firstTries(loadStats());
     this.body = [{ x: 4, y: 5 }, { x: 3, y: 5 }, { x: 2, y: 5 }];
@@ -182,7 +190,36 @@ export class SnakeScene extends Phaser.Scene {
     this.drawBoard();
     this.snake = this.add.graphics().setDepth(5);
     const mask = this.make.graphics({}, false).fillRect(X0, Y0, COLS * CELL, ROWS * CELL);
-    this.snake.setMask(mask.createGeometryMask());
+    this.richMask = mask.createGeometryMask();
+    this.snake.setMask(this.richMask);
+    // Keep eyes and mouth in their original colours while tinting the green scales.
+    if (this.textures.exists('snake-head-rich') && this.textures.exists('snake-scale-rich')) {
+      for (const [source, color, key] of [
+        ['snake-head-rich', this.skin.head, 'snake-painted-head-' + this.skin.id],
+        ['snake-scale-rich', this.skin.body, 'snake-painted-body-' + this.skin.id],
+        ['snake-scale-rich', this.skin.pattern, 'snake-painted-pattern-' + this.skin.id],
+      ] as const) {
+        if (this.textures.exists(key)) continue;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
+        ctx.drawImage(this.textures.get(source).getSourceImage() as HTMLCanvasElement, 0, 0, 256, 256);
+        const pic = ctx.getImageData(0, 0, 256, 256);
+        for (let i = 0; i < pic.data.length; i += 4) {
+          const r = pic.data[i]!, g = pic.data[i+1]!, b = pic.data[i+2]!;
+          if (g <= r * 1.06 || g <= b * 1.35) continue;
+          const shade = Math.min(1.3, 0.35 + g / 230);
+          pic.data[i] = Math.round((color >> 16 & 255) * shade);
+          pic.data[i+1] = Math.round((color >> 8 & 255) * shade);
+          pic.data[i+2] = Math.round((color & 255) * shade);
+        }
+        ctx.putImageData(pic, 0, 0);
+        this.textures.addCanvas(key, canvas);
+      }
+      const key = 'snake-painted-head-' + this.skin.id;
+      if (this.textures.exists(key)) this.richHead = this.add.image(0, 0, key).setDepth(5.3).setMask(this.richMask);
+    }
     this.drawPanel();
     this.bindInput();
     this.events.once('shutdown', () => {
@@ -672,6 +709,21 @@ export class SnakeScene extends Phaser.Scene {
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i]!;
       g.fillStyle(0xffffff, 0.2).fillEllipse(p.x - r(i) * 0.23, p.y - r(i) * 0.45, r(i) * 1.08, r(i) * 0.43);
+    }
+    if (this.richHead) {
+      const bodyKey = 'snake-painted-body-' + this.skin.id;
+      const patternKey = 'snake-painted-pattern-' + this.skin.id;
+      for (let i = 1; i < pts.length; i++) {
+        const p = pts[i]!;
+        const key = i % 2 === 0 ? bodyKey : patternKey;
+        const seg = this.richSegments[i-1] ?? (this.richSegments[i-1] = this.add.image(0, 0, key).setDepth(5.1).setMask(this.richMask!));
+        seg.setTexture(key).setPosition(p.x, p.y).setDisplaySize(r(i) * 2.08, r(i) * 2.08).setVisible(true);
+        if (this.skin.id === 'rainbow') seg.setTint(RAINBOW[(i-1) % RAINBOW.length]!);
+      }
+      for (let i = pts.length - 1; i < this.richSegments.length; i++) this.richSegments[i]!.setVisible(false);
+      const h = pts[0]!;
+      const d = DIRS[this.dir];
+      this.richHead.setPosition(h.x, h.y).setDisplaySize(CELL * 0.91, CELL * 0.91).setRotation(Math.atan2(d.y, d.x));
     }
     // Back pattern.
     for (let i = 1; i < pts.length - 1; i += 2) g.fillStyle(this.skin.id === 'rainbow' ? RAINBOW[((i - 1) / 2) % RAINBOW.length]! : this.skin.pattern).fillCircle(pts[i]!.x, pts[i]!.y, r(i) * 0.45);

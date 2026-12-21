@@ -134,6 +134,27 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
         await until('!!window.kitsDone');
         expect(await check('window.kitsDone')).toBe(true);
       }
+      if (key === 'Machine') {
+        await until("window.__game.registry.get('sheet-ready-mechanism-atlas')");
+        expect(await check(`(() => {
+          const s = sm.getScene('Machine');
+          const a = s.drawPiece('<', 100), b = s.drawPiece('>', 100), f = s.drawPiece('a',100);
+          const ok = a.texture.key === 'machine-ramp' && a.flipX && !b.flipX && f.texture.key === 'machine-flipper' && f.flipX;
+          a.destroy(); b.destroy(); f.destroy(); return ok;
+        })()`)).toBe(true);
+      }
+      if (key === 'Jam') {
+        await until("sm.getScene('Jam').sprites.length > 1");
+        expect(await check("sm.getScene('Jam').sprites.every(s => s.list[0].texture?.key.startsWith('jam-'))")).toBe(true);
+      }
+      if (key === 'Snake') {
+        await until("!!sm.getScene('Snake').richHead && sm.getScene('Snake').richSegments.length >= 2");
+        expect(await check("sm.getScene('Snake').richHead.texture.key.startsWith('snake-painted-head-')")).toBe(true);
+      }
+      if (key === 'Torpedo') {
+        expect(await check("window.__game.registry.get('painted-torpedo-fleet') && tx.getTextureKeys().filter(k => k.startsWith('tp-boat-')).length === 11")).toBe(true);
+        expect(await check("tx.get('tp-sub').getSourceImage() instanceof HTMLCanvasElement")).toBe(true);
+      }
       if (key === 'Shop') {
         await until("sm.getScene('Shop').mode === 'shelf' && sm.getScene('Shop').shelfLayer.length > 0");
         await check("sm.getScene('Shop').tabs[1].emit('pointerup'); true");
@@ -164,4 +185,4 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await server.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
-}, 120000);
+}, 150000);

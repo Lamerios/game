@@ -1,4 +1,4 @@
-import { queuePicture } from '../../art/sheets';
+import { queuePicture, installSheet } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -40,9 +40,11 @@ export class MachineScene extends Phaser.Scene {
   preload() {
     loadingHint(this, 'Готовим мастерскую');
     queuePicture(this, 'mechanics');
+    queuePicture(this, 'mechanism-atlas');
   }
 
   create() {
+    installSheet(this, 'mechanism-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     let saved: { level?: number; flipper?: boolean } = {};
     try {
@@ -135,7 +137,13 @@ export class MachineScene extends Phaser.Scene {
 
   // ---------- drawing ----------
 
-  private drawPiece(c: Cell, s: number): Phaser.GameObjects.Graphics {
+  private drawPiece(c: Cell, s: number): Phaser.GameObjects.GameObject {
+    const key = c === '<' || c === '>' ? 'machine-ramp' : c === 'a' || c === 'b' ? 'machine-flipper' : c === '#' ? 'machine-stop' : '';
+    if (key && this.textures.exists(key)) {
+      const img = this.add.image(0, 0, key).setDisplaySize(s * 0.76, key === 'machine-stop' ? s * 0.29 : s * 0.55);
+      if (c === '<' || c === 'a') img.setFlipX(true);
+      return img;
+    }
     const g = this.add.graphics();
     const h = s * 0.36;
     if (c === '<' || c === '>') {
@@ -179,16 +187,24 @@ export class MachineScene extends Phaser.Scene {
     for (let c = 0; c < this.cols; c++) {
       const fx = this.x(c);
       // Graphics, not a Triangle shape: Phaser centres a Triangle on its bounding box, which shifts it sideways.
+      if (this.textures.exists('machine-funnel')) this.keep(this.add.image(fx, TOP - 40, 'machine-funnel').setDisplaySize(s * 0.7, 46));
+      else {
       const fun = this.keep(this.add.graphics({ x: fx, y: TOP - 40 }));
       fun.fillStyle(0x8d99ae).fillTriangle(-s * 0.35, -22, s * 0.35, -22, 0, 22).lineStyle(4, 0x2b2d42).strokeTriangle(-s * 0.35, -22, s * 0.35, -22, 0, 22);
+      }
       const color = CUP_COLORS[c % CUP_COLORS.length]!;
       const cup = this.keep(this.add.rectangle(fx, this.cupY, s * 0.78, 64, CUP_PAINT[color]).setStrokeStyle(5, 0x2b2d42));
       cup.setData('cup', c);
+      if (this.textures.exists('machine-cup')) {
+        cup.setVisible(false);
+        this.keep(this.add.image(fx, this.cupY, 'machine-cup').setDisplaySize(s * 0.87, 72).setTint(CUP_PAINT[color]));
+      } else {
       const rim = this.keep(this.add.graphics({ x: fx, y: this.cupY }));
       rim.fillStyle(0x20190d, 0.22).fillRect(-s * 0.39, 20, s * 0.78, 10);
       rim.fillStyle(0xffffff, 0.28).fillRect(-s * 0.32, -21, 6, 38);
       rim.fillStyle(0x182430).fillRoundedRect(-s * 0.43, -37, s * 0.86, 13, 5);
       rim.fillStyle(0xfbc266).fillRoundedRect(-s * 0.43 + 2, -35, s * 0.86 - 4, 7, 3);
+      }
       if (c === bellCup) {
         const b = this.textures.exists('art-bell')
           ? this.keep(this.add.image(fx, this.cupY + 2, 'art-bell').setDisplaySize(48, 48))
@@ -235,10 +251,12 @@ export class MachineScene extends Phaser.Scene {
     const d = drop(this.board, chute);
     const radius = this.cell * 0.17;
     const ball = this.keep(this.add.container(this.x(chute), TOP - 40, [
+      ...(this.textures.exists('machine-ball') ? [this.add.image(0, 0, 'machine-ball').setDisplaySize(radius * 2.2, radius * 2.2)] : [
       this.add.circle(2, 4, radius, 0x16152a, 0.35),
       this.add.circle(0, 0, radius, 0x52728a).setStrokeStyle(3, 0x172939),
       this.add.circle(-1, -2, radius * 0.82, 0xb5d9ed),
       this.add.circle(-radius * 0.32, -radius * 0.4, radius * 0.32, 0xffffff),
+      ]),
     ]).setDepth(5));
     const step = slow ? 420 : 260;
     const pts = d.path.map((p) => ({ x: this.x(p.col), y: p.row < this.rows ? this.y(p.row) : this.cupY - 10 }));

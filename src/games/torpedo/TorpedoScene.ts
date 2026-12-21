@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { queuePicture, installSheet } from '../../art/sheets';
+import { installTorpedoArt } from './richArt';
 import { cloud } from '../../art/kit';
 import { preloadWordPictures } from '../snake/SnakeScene';
 import { svg } from '../../art/objects';
@@ -86,6 +88,8 @@ export class TorpedoScene extends Phaser.Scene {
 
   preload() {
     loadingHint(this, 'Загружаем трюм');
+    queuePicture(this, 'marine-atlas');
+    queuePicture(this, 'sub-deck');
     const tex = (key: string, s: string, w: number, h: number) => {
       if (!this.textures.exists(key)) this.load.svg(key, toUri(s), { width: w, height: h });
     };
@@ -109,6 +113,8 @@ export class TorpedoScene extends Phaser.Scene {
   }
 
   create() {
+    installSheet(this, 'marine-atlas');
+    installTorpedoArt(this, WORD_COLORS);
     this.rng = mulberry32(Date.now() & 0xffffffff);
     try {
       this.save = readSave(localStorage.getItem(SAVE_KEY));
