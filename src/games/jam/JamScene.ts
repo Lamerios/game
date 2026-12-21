@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { queuePicture, installSheet } from '../../art/sheets';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
 import { startRun, type Run } from '../../core/analytics';
@@ -46,7 +47,9 @@ export class JamScene extends Phaser.Scene {
     super('Jam');
   }
 
+  preload() { queuePicture(this, 'marine-atlas'); }
   create() {
+    installSheet(this, 'marine-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     try {
       const v = Number(JSON.parse(localStorage.getItem(KEY) ?? '{}').level);
@@ -202,7 +205,17 @@ export class JamScene extends Phaser.Scene {
         g.fillStyle(0x9fe7fc).fillCircle(x - 2, y - 3, 3);
       }
     }
-    const box = this.keep(this.add.container(p.x, p.y, [g]).setSize(w, h).setInteractive({ useHandCursor: true, draggable: true }));
+    const artKey = i === 0 ? 'jam-yacht' : b.len === 2 ? 'jam-short' : 'jam-long';
+    let sprite: Phaser.GameObjects.GameObject = g;
+    if (this.textures.exists(artKey)) {
+      g.destroy();
+      const boat = this.add.image(0, 0, artKey);
+      boat.setDisplaySize(b.dir === 'h' ? w : h, b.dir === 'h' ? h : w);
+      if (b.dir === 'v') boat.setAngle(-90);
+      if (i !== 0) boat.setTint(color).setAlpha(1);
+      sprite = boat;
+    }
+    const box = this.keep(this.add.container(p.x, p.y, [sprite]).setSize(w, h).setInteractive({ useHandCursor: true, draggable: true }));
     let lo = 0;
     let hi = 0;
     let startX = 0;
