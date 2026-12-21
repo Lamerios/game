@@ -368,39 +368,62 @@ function buildStage(sc: Phaser.Scene, st: Add, s: Setup): Stage {
       };
     }
     case 'wheels': {
-      const road = gfx();
-      road.fillStyle(0x495057).fillRect(500, 432, 740, 20);
-      const cart = st(sc.add.container(700, 360));
-      const body = sc.add.graphics();
-      body.fillStyle(0xf4a261).fillRoundedRect(-110, -50, 220, 60, 10).lineStyle(3, INK).strokeRoundedRect(-110, -50, 220, 60, 10);
-      const slots = sc.add.graphics();
-      slots.lineStyle(4, 0xffffff, 0.8);
-      for (const x of [-70, 70]) slots.strokeCircle(x, 36, 34);
-      const q = sc.add.text(0, 36, '?', { fontFamily: FONT, fontSize: '40px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0.5);
-      cart.add([body, slots, q]);
-      return {
-        observe: async (chosen) => {
-          slots.destroy();
-          q.destroy();
-          const put = (shape: 'circle' | 'square' | 'triangle') => {
-            const ws = [-70, 70].map((x) => {
-              const w = sc.add.graphics({ x, y: 38 });
-              wheelShape(w, shape, 34);
-              cart.add(w);
-              return w;
-            });
-            return ws;
-          };
-          const shape = chosen.t === 'shape' ? chosen.shape : 'circle';
-          if (shape !== 'circle') {
-            const ws = put(shape);
-            await Promise.all([tween(sc, { targets: ws, angle: 40, duration: 500, yoyo: true, repeat: 1 }), tween(sc, { targets: cart, y: 345, duration: 250, yoyo: true, repeat: 1 })]);
-            ws.forEach((w) => w.destroy());
-          }
-          const ws = put('circle');
-          await Promise.all([tween(sc, { targets: cart, x: 1050, duration: 1600, ease: 'Sine.easeInOut' }), tween(sc, { targets: ws, angle: 720, duration: 1600, ease: 'Sine.easeInOut' })]);
-        },
-      };
+      // Two identical carts, differing only in the tested feature.
+      // No slip: travelled distance equals wheel radius times angle (radians).
+      const road=gfx();
+      const floors=[305,468];
+      const startX=640;
+      const distance=270;
+      const modes=s.mode;
+      const carts=floors.map((fy,i)=>{
+        const radius=s.sizes[i]!, offset=s.offsets[i]!;
+        road.fillStyle(0x38505e).fillRect(500,fy,740,14);
+        road.lineStyle(2,0xf0cd91).lineBetween(500,fy,1240,fy);
+        for(let x=520;x<=1220;x+=50)road.lineStyle(2,0x82959e).lineBetween(x,fy+2,x,fy+12);
+        if(modes==='turns'){
+          road.lineStyle(5,0xa0efab).lineBetween(startX+distance,fy-92,startX+distance,fy);
+        }
+        // The beam underside is at a fixed height between the two cart roofs.
+        const clearance=(s.sizes[0]!+s.sizes[1]!)/2+48;
+        if(modes==='bridge'){
+          road.fillStyle(0xa56638).fillRect(985,fy-clearance-19,148,19);
+          road.lineStyle(3,0xf8d49b).strokeRect(985,fy-clearance-19,148,19);
+          road.lineStyle(3,0xf8d49b).lineBetween(985,fy-clearance,1133,fy-clearance);
+        }
+        const body=gfx();
+        const wheels=[gfx(),gfx()];
+        const counter=st(sc.add.text(1177,fy-110,'',{fontFamily:FONT,fontSize:'22px',color:'#ffffff',backgroundColor:'#17374a',padding:{x:6,y:3}}).setOrigin(.5));
+        const render=(x:number,theta:number)=>{
+          const axleY=fy-radius+offset*Math.sin(theta);
+          const axleX=x+offset*Math.cos(theta);
+          body.clear().fillStyle(i===0?0xd95d47:0x398ac1).fillRoundedRect(axleX-68,axleY-48,136,30,7);
+          body.lineStyle(3,0xffd597).strokeRoundedRect(x-68,axleY-48,136,30,7);
+          body.lineStyle(5,0xced4da).lineBetween(axleX-48,axleY,axleX+48,axleY);
+          wheels.forEach((g,j)=>{
+            g.clear(); g.setPosition(x+(j?48:-48),fy-radius);
+            wheelShape(g,'circle',radius);
+            g.fillStyle(0xf4bc53).fillCircle(offset*Math.cos(theta),offset*Math.sin(theta),6);
+            g.lineStyle(4,0xe6a953).lineBetween(0,0,radius*.85*Math.cos(theta),radius*.85*Math.sin(theta));
+          });
+          if(modes==='turns'||modes==='distance')counter.setText((theta/(Math.PI*2)).toFixed(1)+' об.');
+        };
+        render(startX,0);
+        return {radius,offset,render,counter};
+      });
+      return {observe:async()=>{
+        const o={t:0};
+        await tween(sc,{targets:o,t:1,duration:2600,ease:'Linear',onUpdate:()=>{
+          carts.forEach(({radius,render})=>{
+            const target=modes==='distance'?Math.PI*2*radius:modes==='bridge'?(radius===Math.min(...s.sizes)?440:275):modes==='axle'?260:distance;
+            const d=target*o.t;
+            render(startX+d,d/radius);
+          });
+        }});
+        if(modes==='bridge'){
+          carts.forEach(({counter,radius})=>counter.setText(radius===Math.min(...s.sizes)?'Проехал':'Не влез'));
+        }
+        await sleep(sc,400);
+      }};
     }
     case 'liquid':
       return liquidStage(sc, gfx, s.mode);
@@ -637,6 +660,13 @@ function drawOpt(g: G, o: Opt) {
       const L = wrenchShape(g, 3, 0.7);
       g.x -= (L + 10 * 0.7 - 26 * 0.7) / 2;
       hand(g, o.at === 'near' ? 44 : L - 6, 0, 0.9);
+      break;
+    }
+    case 'wheel': {
+      const col=o.lane===0?0xd95d47:0x398ac1;
+      g.fillStyle(col).fillRoundedRect(-80,-65,160,20,6);
+      wheelShape(g,'circle',o.radius);
+      g.fillStyle(0xf4bc53).fillCircle(o.offset,0,7);
       break;
     }
     case 'shape':

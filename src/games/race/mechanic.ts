@@ -19,7 +19,7 @@ export const KINDS: readonly MechKind[] = ['gears', 'seesaw', 'ramp', 'float', '
 export const KINDS_AT: Record<number, readonly MechKind[]> = {
   1: KINDS,
   2: ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'wheels', 'liquid'],
-  3: ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'liquid'],
+  3: ['gears', 'seesaw', 'ramp', 'float', 'magnet', 'wrench', 'wheels', 'liquid'],
 };
 
 export const MAX_LEVEL = 3;
@@ -47,7 +47,7 @@ export type Setup =
   | { kind: 'float'; items: Item[]; ask: 'float' | 'sink'; big: boolean[] }
   | { kind: 'magnet'; items: Item[]; ask: 'pull' | 'not' }
   | { kind: 'wrench'; mode: 'length' | 'hand'; lengths: number[] }
-  | { kind: 'wheels'; shapes: ('circle' | 'square' | 'triangle')[] }
+  | { kind: 'wheels'; mode: WheelMode; sizes: [number, number]; offsets: [number, number] }
   | { kind: 'pulley' }
   | { kind: 'liquid'; mode: LiquidMode };
 
@@ -56,6 +56,11 @@ export type Setup =
  * (Piaget's conservation task, right for 6–7); vessels — water in a teapot spout stands
  * level with the pot; oil — oil goes up on water; holes — the lowest hole squirts farthest.
  */
+export const WHEEL_MODES = ['distance','axle','turns','bridge'] as const;
+export type WheelMode = typeof WHEEL_MODES[number];
+export function wheelAnswer(mode: WheelMode,sizes: readonly number[],offsets: readonly number[]): number {
+  return mode==='axle' ? offsets.indexOf(0) : mode==='distance' ? sizes.indexOf(Math.max(...sizes)) : sizes.indexOf(Math.min(...sizes));
+}
 export type LiquidMode = 'conserve' | 'vessels' | 'oil' | 'holes';
 export const LIQUID_OPTS: Record<LiquidMode, readonly string[]> = {
   conserve: ['tall', 'same', 'wide'],
@@ -74,6 +79,7 @@ export type Opt =
   | { t: 'wrench'; len: number }
   | { t: 'hand'; at: 'near' | 'end' }
   | { t: 'shape'; shape: 'circle' | 'square' | 'triangle' }
+  | { t: 'wheel'; lane: 0 | 1; radius:number; offset:number }
   | { t: 'bucket'; dir: 'up' | 'down' }
   | { t: 'liq'; mode: LiquidMode; v: string };
 
@@ -114,7 +120,7 @@ function fixed(options: Opt[], ok: (o: Opt) => boolean) {
   return { options, answer: options.findIndex(ok) };
 }
 
-export function makePuzzle(kind: MechKind, level: number, rng: Rng, liquidMode?: LiquidMode): Puzzle {
+export function makePuzzle(kind: MechKind, level: number, rng: Rng, liquidMode?: LiquidMode, wheelMode?: WheelMode): Puzzle {
   const L = Math.max(1, Math.min(MAX_LEVEL, level));
   switch (kind) {
     case 'gears': {
@@ -200,9 +206,13 @@ export function makePuzzle(kind: MechKind, level: number, rng: Rng, liquidMode?:
       return { kind, level: L, setup: { kind, mode: 'length', lengths }, options, answer: options.findIndex((o) => o.t === 'wrench' && o.len === 3), q: `${P}wrench.q`, why: `${P}wrench.why`, en: 'wrench' };
     }
     case 'wheels': {
-      const others = shuffle(rng, ['square', 'triangle'] as const).slice(0, L === 1 ? 1 : 2);
-      const shapes = shuffle(rng, ['circle', ...others] as ('circle' | 'square' | 'triangle')[]);
-      return { kind, level: L, setup: { kind, shapes }, options: shapes.map((shape) => ({ t: 'shape', shape })), answer: shapes.indexOf('circle'), q: `${P}wheels.q`, why: `${P}wheels.why`, en: 'wheel' };
+      const mode=wheelMode ?? (L===1?pick(rng,['distance','axle'] as const):L===2?pick(rng,['distance','turns','bridge'] as const):pick(rng,WHEEL_MODES));
+      const small=pick(rng,[22,25,28]), large=small+pick(rng,[12,15,18]);
+      const swap=rng()<0.5;
+      const sizes:[number,number]=mode==='axle'?[34,34]:swap?[large,small]:[small,large];
+      const offsets:[number,number]=mode==='axle'?(swap?[15,0]:[0,15]):[0,0];
+      const options:Opt[] = ([0,1] as const).map(lane=>({t:'wheel',lane,radius:sizes[lane],offset:offsets[lane]}));
+      return { kind, level:L, setup:{kind,mode,sizes,offsets},options,answer:wheelAnswer(mode,sizes,offsets),q:P+'wheels.'+mode+'.q',why:P+'wheels.'+mode+'.why',en:'wheel' };
     }
     case 'liquid': {
       const mode: LiquidMode = liquidMode ?? (L === 1 ? 'conserve' : L === 2 ? pick(rng, ['conserve', 'vessels', 'oil'] as const) : pick(rng, ['vessels', 'oil', 'holes'] as const));

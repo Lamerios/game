@@ -10,6 +10,7 @@ import {
   KINDS,
   KINDS_AT,
   LIQUID_ANSWER,
+  WHEEL_MODES, wheelAnswer,
   makePuzzle,
   parseMech,
   recordStop,
@@ -57,7 +58,7 @@ describe('mechanic puzzles', () => {
       }
       if (s.kind === 'wrench' && o.t === 'wrench') expect(o.len).toBe(3);
       if (s.kind === 'wrench' && o.t === 'hand') expect(o.at).toBe('end');
-      if (s.kind === 'wheels' && o.t === 'shape') expect(o.shape).toBe('circle');
+      if (s.kind === 'wheels' && o.t === 'wheel') expect(o.lane).toBe(wheelAnswer(s.mode,s.sizes,s.offsets));
       if (s.kind === 'ramp' && o.t === 'car') expect(o.lane).toBe(s.better);
       if (s.kind === 'liquid' && o.t === 'liq') expect(o.v).toBe(LIQUID_ANSWER[s.mode]);
     }
@@ -118,4 +119,24 @@ describe('mechanic progress', () => {
     expect(p.total).toBe(12);
     expect(p.right).toBe(6);
   });
+});
+
+it('wheel topics require different physical reasoning and vary answer position',()=>{
+  const answers=new Set<number>();
+  for(const mode of WHEEL_MODES){
+    for(let i=0;i<40;i++){
+      const p=makePuzzle('wheels',3,mulberry32(i),undefined,mode);
+      expect(p.setup.kind).toBe('wheels');
+      if(p.setup.kind!=='wheels')throw Error('wrong setup');
+      const s=p.setup;
+      expect(s.mode).toBe(mode);
+      expect(p.options.every(o=>o.t==='wheel')).toBe(true);
+      const a=p.answer,b=1-a;
+      if(mode==='axle')expect(s.offsets[a]).toBe(0);
+      else if(mode==='distance')expect(s.sizes[a]!).toBeGreaterThan(s.sizes[b]!);
+      else expect(s.sizes[a]!).toBeLessThan(s.sizes[b]!);
+      answers.add(a);
+    }
+  }
+  expect(answers.size).toBe(2);
 });

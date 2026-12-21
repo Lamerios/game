@@ -5,7 +5,7 @@ import { voice } from '../../core/audio';
 import { phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { goHome } from '../common/home';
 import { beep } from '../common/beep';
-import { makePuzzle, KINDS, type MechKind } from '../race/mechanic';
+import { makePuzzle, KINDS, WHEEL_MODES, type MechKind } from '../race/mechanic';
 import { one } from '../race/mechanicStage';
 import { queuePicture, installSheet } from '../../art/sheets';
 import { pumpBench } from './pumpBench';
@@ -129,9 +129,9 @@ export class LabScene extends Phaser.Scene {
   }
   private async experiment(s:MechKind,n:number) {
     const id=this.frame(names[s],false);
-    const count=s==='pulley'?1:s==='wheels'?2:3;
-    const level=s==='liquid'?[1,2,2,3][n%4]!:1+n%count;
-    const p=makePuzzle(s,level,Math.random,s==='liquid'?(['conserve','vessels','oil','holes'] as const)[n%4]:undefined);
+    const count=s==='pulley'?1:s==='wheels'?4:3;
+    const level=s==='liquid'||s==='wheels'?[1,1,2,3][n%4]!:1+n%count;
+    const p=makePuzzle(s,level,Math.random,s==='liquid'?(['conserve','vessels','oil','holes'] as const)[n%4]:undefined,s==='wheels'?WHEEL_MODES[n%4]:undefined);
     this.add.image(215,399,'char-raccoon').setDisplaySize(262,262);
     if(this.textures.exists('lab-'+s)) this.add.image(215,218,'lab-'+s).setDisplaySize(94,94);
     this.label(215,540,'Опыт '+(n+1),31);
