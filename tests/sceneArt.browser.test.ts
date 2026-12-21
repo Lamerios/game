@@ -92,6 +92,12 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
     let prev = 'Menu';
     for (const key of ['Race', 'Flight', 'Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Crew', 'Feelings', 'Snake', 'Parcel', 'Jam', 'Anchor', 'Logbook', 'Cabins', 'Torpedo', 'Range', 'Menu']) {
+      if (key === 'Galley') await check(`(() => {
+        localStorage.setItem('galley-progress', JSON.stringify({level:4}));
+        const sc=sm.getScene('Galley'), original=sc.orderRound;
+        sc.orderRound=function(r){window.galleyOrder=r;return original.call(this,r)};
+        return true;
+      })()`);
       await check(`sm.getScene('${prev}').scene.start('${key}'); true`);
       await until(`sm.isActive('${key}') && sm.getScene('${key}').children.length > 2`);
       await delay(120);
@@ -133,6 +139,24 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
           true`);
         await until('!!window.kitsDone');
         expect(await check('window.kitsDone')).toBe(true);
+      }
+      if (key === 'Galley') {
+        await until("sm.getScene('Galley').children.list.filter(o=>o.getData?.('galleyFood')).length === 8");
+        const layout = await check(`(() => {
+          const sc=sm.getScene('Galley'), cards=sc.children.list.filter(o=>o.getData?.('galleyFood'));
+          const slots=sc.children.list.filter(o=>o.getData?.('galleySlot')!==undefined);
+          const selected=cards.find(c=>c.getData('galleyFood')===window.galleyOrder.order[0]);
+          return {slots: slots.length, readable: cards.every(c=>c.width===162 && c.height===162 && c.fillAlpha===1 && c.input.enabled), x:selected.x, y:selected.y};
+        })()`) as { slots: number; readable: boolean; x: number; y: number };
+        expect(layout.slots).toBe(4);
+        expect(layout.readable).toBe(true);
+        // Tap the margin outside the food image, then verify the item lands in slot 1.
+        await click(layout.x + 76, layout.y);
+        await until(`(() => {const sc=sm.getScene('Galley'), id=window.galleyOrder.order[0];
+          const card=sc.children.list.find(c=>c.getData?.('galleyFood')===id);
+          const slot=sc.children.list.find(c=>c.getData?.('galleySlot')===0);
+          return !card.input.enabled && sc.children.list.some(o=>o.texture?.key==='snake-'+id && Math.abs(o.x-slot.x)<2 && Math.abs(o.y-slot.y)<2);
+        })()`);
       }
       if (key === 'Shipyard') {
         await until("window.__game.registry.get('sheet-ready-deck-atlas')");
