@@ -1,0 +1,31 @@
+name: SpeechKit v3 voice pilot
+on:
+  push:
+    branches: [codex/speechkit-v3-pilot]
+    paths: ['tools/speechkit_v3_pilot.py', '.github/workflows/speechkit-v3-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  samples:
+    if: github.ref == 'refs/heads/codex/speechkit-v3-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate sample plan
+        run: python3 tools/speechkit_v3_pilot.py --dry-run
+      - name: Ensure audio decoder
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - name: Generate at most twenty audition clips
+        env:
+          YANDEX_SPEECHKIT_API_KEY: ${{ secrets.YANDEX_SPEECHKIT_API_KEY }}
+        run: python3 tools/speechkit_v3_pilot.py
+      - name: Upload comparison page and audio
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: speechkit-v3-voice-pilot
+          path: speechkit-pilot/
+          if-no-files-found: warn
+          retention-days: 14
