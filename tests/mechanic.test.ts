@@ -98,7 +98,7 @@ describe('mechanic progress', () => {
   });
 
   it('two different kinds per stop, not the last ones, least seen first', () => {
-    const p = { ...parseMech(null), level: 3, seen: { gears: 5, seesaw: 5, ramp: 0, float: 0, magnet: 5, wrench: 5 }, last: ['ramp' as const] };
+    const p = { ...parseMech(null), level: 3, seen: { gears: 5, seesaw: 5, ramp: 0, float: 0, magnet: 5, wrench: 5, wheels:5 }, last: ['ramp' as const] };
     const k = chooseKinds(p, mulberry32(1));
     expect(k).toHaveLength(2);
     expect(new Set(k).size).toBe(2);
