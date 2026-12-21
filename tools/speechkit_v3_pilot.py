@@ -43,7 +43,7 @@ def synthesize(key, text, profile, destination):
             item = json.loads(line)
             if item.get("error"):
                 raise ValueError("API returned a stream error")
-            data = item.get("result", {}).get("audioChunk", {}).get("data")
+            data = ((item.get("result") or {}).get("audioChunk") or {}).get("data")
             if data:
                 chunks.append(base64.b64decode(data, validate=True))
     audio = b"".join(chunks)
@@ -117,7 +117,10 @@ def main():
                 option["error"] = "Пропущено после ошибки авторизации или квоты"
             else:
                 try:
-                    synthesize(key, source, profile, OUT / file)
+                    if not (OUT / file).exists():
+                        synthesize(key, source, profile, OUT / file)
+                    else:
+                        subprocess.run(["ffmpeg", "-v", "error", "-i", str(OUT / file), "-f", "null", "-"], check=True, capture_output=True)
                     option["file"] = file
                     successes += 1
                 except urllib.error.HTTPError as err:
