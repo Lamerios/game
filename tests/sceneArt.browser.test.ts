@@ -220,6 +220,50 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
       expect(errors).toEqual([]);
       prev = key;
     }
+
+    // Course has five board sizes and a separate debug mode. Check text geometry
+    // using the actual rendered fonts, including the longest English word.
+    for (const level of [1, 2, 3, 4, 5]) {
+      await check(`sm.getScene('${level === 1 ? 'Menu' : 'Course'}').scene.${level === 1 ? "start('Course'," : 'restart('}{task:{level:${level}}}); true`);
+      await until(`sm.isActive('Course') && sm.getScene('Course').task.level===${level} && sm.getScene('Course').children.list.filter(o=>o.getData?.('courseCommand')).length===3`);
+      const layout = await check(`(() => {
+        const sc=sm.getScene('Course'), controls=sc.children.list.filter(o=>o.getData?.('courseCommand'));
+        const clear=sc.children.list.find(o=>o.getData?.('courseAction')==='clear');
+        const go=sc.children.list.find(o=>o.getData?.('courseAction')==='go');
+        const fits=controls.every(c=>{
+          const arrow=c.list[1], word=c.list[3];
+          return arrow.y-arrow.height/2>=-c.height/2+7 &&
+            arrow.y+arrow.height/2+3<=word.y-word.height/2 &&
+            word.y+word.height/2<=c.height/2-7 &&
+            word.width<=c.width-14;
+        });
+        const help=sc.children.list.find(o=>o.text?.startsWith('Нажми на стрелку в курсе'));
+        const count=sc.strip.list.find(o=>o.text?.startsWith('Стрелок:'));
+        return {fits, gap: go.x-go.width/2-(clear.x+clear.width/2),
+          helpFits: !help || help.y+help.height+5<=sc.strip.y+count.y,
+          x:controls[0].x,y:controls[0].y,clearX:clear.x,clearY:clear.y};
+      })()`) as {fits:boolean;gap:number;helpFits:boolean;x:number;y:number;clearX:number;clearY:number};
+      expect(layout.fits).toBe(true);
+      expect(layout.gap).toBeGreaterThanOrEqual(20);
+      expect(layout.helpFits).toBe(true);
+      await click(layout.x, layout.y+24);
+      await until("sm.getScene('Course').program.length===1");
+      if (level >= 4) {
+        const tile = await check("({x:sm.getScene('Course').strip.x+42,y:sm.getScene('Course').strip.y+42})") as {x:number;y:number};
+        await click(tile.x,tile.y);
+        await until("sm.getScene('Course').program[0].times===2");
+        expect(await check(`(() => {
+          const [,arrow,badge]=sm.getScene('Course').strip.list;
+          return badge.y+badge.height<=arrow.y-arrow.height/2 && arrow.y+arrow.height/2<=84;
+        })()`)).toBe(true);
+      }
+      await click(layout.clearX, layout.clearY);
+      await until("sm.getScene('Course').program.length===0");
+    }
+    await check("sm.getScene('Course').scene.restart({task:{level:5,variant:'debug'}}); true");
+    await until("sm.isActive('Course') && sm.getScene('Course').debug && sm.getScene('Course').program.length>0");
+    expect(await check("sm.getScene('Course').children.list.filter(o=>o.getData?.('courseCommand')).length===0")).toBe(true);
+    expect(errors).toEqual([]);
   } finally {
     ws?.close();
     if (chrome.pid && chrome.exitCode === null) {
