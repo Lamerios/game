@@ -18,6 +18,8 @@ export const ROAD = ['tree', 'traffic', 'cone', 'cloud', 'moon', 'sun', 'wrench'
 export const TOYS = ['water', 'bubble', 'twins', 'cannon', 'blaster', 'confetti', 'mortar', 'golden']
   .map(name => 'range-w-' + name).concat('range-bottle');
 export const SHEETS = {
+  'parcel-atlas': { keys: ['parcel-boat', 'parcel-car', 'parcel-bus', 'parcel-train', 'parcel-camel', 'parcel-sled', 'parcel-helicopter', 'parcel-plane', 'parcel-package', 'parcel-hut', 'parcel-cactus', 'parcel-fir', 'parcel-mountain', 'parcel-cloud', 'parcel-waves', 'parcel-rails'], cols: 4, rows: 4 },
+  'deck-atlas': { keys: ['deck-block', 'deck-floor', 'deck-frame', 'deck-ruler', 'deck-yacht', 'deck-chain', 'deck-card', 'deck-panel', 'deck-medallion'], cols: 3, rows: 3 },
   'marine-atlas': { keys: ['marine-ship', 'marine-shot', 'marine-cloud', 'jam-yacht', 'jam-short', 'jam-long', 'marine-marble', 'snake-head-rich', 'snake-scale-rich'], cols: 3, rows: 3 },
   'mechanism-atlas': { keys: ['machine-ramp', 'machine-flipper', 'machine-stop', 'machine-funnel', 'machine-cup', 'machine-ball', 'machine-board', 'machine-bell', 'machine-pipe'], cols: 3, rows: 3 },
   'town-atlas': { keys: ['race-garage', 'race-hangar', ...Array.from({length: 7}, (_, i) => 'town-' + i)], cols: 3, rows: 3 },

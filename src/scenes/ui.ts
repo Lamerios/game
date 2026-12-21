@@ -28,7 +28,15 @@ export function button(
   // The first child is part of the shared button contract: games recolor its fill/stroke.
   const bg = scene.add.rectangle(0, 0, w, h, opts.color ?? COLORS.wood).setStrokeStyle(6, 0x18364c);
   const text = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: 'bold', stroke: '#18364c', strokeThickness: 3 }).setOrigin(0.5);
-  const c = scene.add.container(x, y, [bg, text]).setSize(w, h).setInteractive({ useHandCursor: true });
+  // Keep child 0 (colour) and child 1 (label) stable for existing games.
+  const trim = scene.add.graphics();
+  const radius = Math.min(14, h / 5);
+  trim.lineStyle(2, 0xffd98b, 0.85).strokeRoundedRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14, radius);
+  trim.fillStyle(0xffffff, 0.15).fillRoundedRect(-w / 2 + 11, -h / 2 + 11, w - 22, Math.min(12, h / 6), 5);
+  if (text.width > w - 28 || text.height > h - 24) {
+    text.setFontSize(Math.max(18, Math.floor(40 * Math.min((w - 28) / text.width, (h - 24) / text.height))));
+  }
+  const c = scene.add.container(x, y, [bg, text, trim]).setSize(w, h).setInteractive({ useHandCursor: true });
   // Back on a gamepad or TV remote presses this one.
   if (/^(Домой|Назад|Выход)$/.test(label.trim())) c.setData('padBack', true);
   c.on('pointerdown', () => c.setScale(0.96));

@@ -1,3 +1,4 @@
+import { queuePicture, installSheet } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -100,6 +101,9 @@ export class ParcelScene extends Phaser.Scene {
 
   preload() {
     loadingHint(this, 'Готовим посылки');
+    queuePicture(this, 'parcel-atlas');
+    queuePicture(this, 'deck-atlas');
+    queuePicture(this, 'town-atlas');
     const base = import.meta.env.BASE_URL;
     for (const id of [...ROUTE_VEHICLES, 'package', 'hut', 'cactus', 'fir', 'mountain', 'cloud']) {
       if (!this.textures.exists(`parcel-${id}`)) this.load.image(`parcel-${id}`, `${base}parcel/${id}.webp`);
@@ -108,6 +112,9 @@ export class ParcelScene extends Phaser.Scene {
   }
 
   create() {
+    installSheet(this, 'parcel-atlas');
+    installSheet(this, 'deck-atlas');
+    installSheet(this, 'town-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     this.level = parseLevel(readStore<unknown>(LEVEL_KEY, null));
     this.round = 0;
@@ -227,7 +234,8 @@ export class ParcelScene extends Phaser.Scene {
     // Soft land patches so it reads as a map, not a diagram.
     g.fillStyle(0xb7e4c7, 0.8);
     for (let k = 0; k < 7; k++) g.fillEllipse(120 + k * 190, 300 + ((k * 97) % 160), 360, 240);
-    g.fillStyle(0x8d5524).fillRect(0, TRAY_Y - 60, W, H - TRAY_Y + 60);
+    if (this.textures.exists('deck-panel')) this.keep(this.add.image(W / 2, (TRAY_Y - 60 + H) / 2, 'deck-panel').setDisplaySize(W, H - TRAY_Y + 60));
+    else g.fillStyle(0x8d5524).fillRect(0, TRAY_Y - 60, W, H - TRAY_Y + 60);
     g.lineStyle(4, 0x5c3317);
     for (let y = TRAY_Y - 60; y < H; y += 40) g.lineBetween(0, y, W, y);
   }
@@ -282,7 +290,8 @@ export class ParcelScene extends Phaser.Scene {
     p.ways.forEach((w, i) => {
       const m = this.mid(i);
       const disc = this.add.circle(0, 0, BADGE_R, 0xfffaf0).setStrokeStyle(4, 0x2b2d42);
-      const c = this.keep(this.add.container(m.x, m.y, [disc, this.terrainSign(w.terrain)]).setSize(BADGE_R * 2 + 12, BADGE_R * 2 + 12).setDepth(3));
+      const deco = this.textures.exists('deck-medallion') ? [this.add.image(0, 0, 'deck-medallion').setDisplaySize(BADGE_R * 2 - 8, BADGE_R * 2 - 8)] : [];
+      const c = this.keep(this.add.container(m.x, m.y, [disc, ...deco, this.terrainSign(w.terrain)]).setSize(BADGE_R * 2 + 12, BADGE_R * 2 + 12).setDepth(3));
       c.setInteractive({ useHandCursor: true }).on('pointerup', () => this.tapWay(i));
       this.badges.push({ disc, c });
     });
@@ -295,6 +304,8 @@ export class ParcelScene extends Phaser.Scene {
         const img = this.keep(this.add.image(t.x, t.y, `snake-${animal}`).setDisplaySize(70, 70).setDepth(2));
         img.setInteractive({ useHandCursor: true }).on('pointerup', () => void this.tapAnimal(i));
         this.animalImgs.set(i, img);
+      } else if (this.textures.exists('town-0')) {
+        this.keep(this.add.image(t.x, t.y, 'town-0').setDisplaySize(64, 64).setDepth(2));
       } else {
         const h = this.keep(this.add.graphics({ x: t.x, y: t.y }).setDepth(2));
         h.fillStyle(0xe76f51).fillTriangle(-24, -2, 0, -24, 24, -2).fillStyle(0xf4f1de).fillRect(-18, -2, 36, 26);
@@ -369,8 +380,8 @@ export class ParcelScene extends Phaser.Scene {
 
   /** A small sign of the terrain for the badge (never a vehicle: that would give the answer away). */
   private terrainSign(t: Terrain): Phaser.GameObjects.GameObject {
-    const pic: Partial<Record<Terrain, string>> = { sand: 'parcel-cactus', snow: 'parcel-fir', mountains: 'parcel-mountain', air: 'parcel-cloud' };
-    if (pic[t]) return this.add.image(0, 0, pic[t]!).setDisplaySize(46, 46);
+    const pic: Partial<Record<Terrain, string>> = { sea: 'parcel-waves', rails: 'parcel-rails', sand: 'parcel-cactus', snow: 'parcel-fir', mountains: 'parcel-mountain', air: 'parcel-cloud' };
+    if (pic[t] && this.textures.exists(pic[t]!)) return this.add.image(0, 0, pic[t]!).setDisplaySize(46, 46);
     const g = this.add.graphics();
     if (t === 'sea') {
       g.lineStyle(6, 0x4ea8de);
