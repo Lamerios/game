@@ -1,3 +1,4 @@
+import { queuePicture, portraitBase } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { faceSvg, FACE_CHARS, type FaceChar } from '../../art/emotions';
@@ -87,11 +88,12 @@ export class ShopScene extends Phaser.Scene {
   }
 
   preload() {
+    queuePicture(this, 'market');
     loadingHint(this, 'Открываем лавку');
     for (const c of FACE_CHARS) {
       for (const f of ['calm', 'happy'] as const) {
         const key = faceKey(c, f);
-        if (!this.textures.exists(key)) this.load.svg(key, toUri(faceSvg(c, f)), { width: 240, height: 240 });
+        if (!this.textures.exists(key)) this.load.svg(key, toUri(faceSvg(c, f, portraitBase(this, c))), { width: 240, height: 240 });
       }
     }
     for (const it of allItems([])) {
@@ -204,7 +206,8 @@ export class ShopScene extends Phaser.Scene {
     const g = this.add.graphics();
     // Wall of warm planks, two shelves, the counter at the bottom.
     const tones = [0xb07d52, 0xa8744a, 0xb8865c, 0xa06c43];
-    if (!richBackdrop(this, 'art-workshop', W, H)) for (let i = 0, x = 0; x < W; i++, x += 80) {
+    const market = richBackdrop(this, 'illustration-market', W, H);
+    if (!market && !richBackdrop(this, 'art-workshop', W, H)) for (let i = 0, x = 0; x < W; i++, x += 80) {
       g.fillStyle(tones[i % tones.length]!).fillRect(x, 0, 80, H);
       g.fillStyle(0xffffff, 0.05).fillRect(x + 5, 0, 8, H);
       g.fillStyle(0x3d2412, 0.45).fillRect(x + 78, 0, 2, H);
@@ -215,7 +218,7 @@ export class ShopScene extends Phaser.Scene {
       g.fillStyle(0x3d2412, 0.5).fillRect(20, y + 18, 1000, 6);
     }
     // Counter.
-    g.fillStyle(0x7f4f24).fillRect(0, 560, W, H - 560);
+    if (!market) g.fillStyle(0x7f4f24).fillRect(0, 560, W, H - 560);
     g.fillStyle(0x9c6644).fillRect(0, 548, W, 22);
     g.fillStyle(0x3d2412, 0.35).fillRect(0, 570, W, 6);
     // Sign.
@@ -801,6 +804,10 @@ export class ShopScene extends Phaser.Scene {
     o.add(this.add.circle(3, 4, look.r, 0x000000, 0.25));
     o.add(this.add.circle(0, 0, look.r, look.fill).setStrokeStyle(4, look.rim));
     o.add(this.add.circle(0, 0, look.r - 8, look.fill).setStrokeStyle(2, look.rim, 0.6));
+    const gleam = this.add.graphics();
+    gleam.lineStyle(3, 0xffffff, 0.72).beginPath().arc(0, 0, look.r - 4, 3.46, 4.98).strokePath();
+    gleam.lineStyle(3, 0x452008, 0.28).beginPath().arc(0, 0, look.r - 4, 0.32, 1.8).strokePath();
+    o.add(gleam);
     o.add(this.add.text(0, 0, String(c), { fontFamily: FONT, fontSize: `${Math.round(look.r * 0.9)}px`, color: look.text, fontStyle: 'bold' }).setOrigin(0.5));
     return o;
   }

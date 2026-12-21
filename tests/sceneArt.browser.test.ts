@@ -1,0 +1,104 @@
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createServer } from 'vite';
+import { expect, it } from 'vitest';
+
+// GitHub's Ubuntu runners include Chrome. Opt in locally with GAME_CHROME=/path/to/chrome.
+// The isolated browser profile is discarded after the test. The game handle only exists in dev.
+const browser = process.env.GAME_CHROME || (process.env.GITHUB_ACTIONS ? 'google-chrome' : '');
+it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the cabin', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'yunga-test-'));
+  const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false }, logLevel: 'error' });
+  const chrome = spawn(browser, [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--mute-audio',
+    '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let ws: WebSocket | undefined;
+  try {
+    const endpoint = new Promise<string>((resolve, reject) => {
+      chrome.once('error', reject);
+      chrome.once('exit', code => reject(new Error('Chrome exited ' + code)));
+      chrome.stderr.on('data', data => {
+        const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(String(data))?.[1];
+        if (port) resolve('http://127.0.0.1:' + port);
+      });
+    });
+    await server.listen();
+    const tabs = await (await fetch(await endpoint + '/json/list')).json() as { type: string; webSocketDebuggerUrl: string }[];
+    const socket = ws = new WebSocket(tabs.find(t => t.type === 'page')!.webSocketDebuggerUrl);
+    await new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = () => reject(new Error('Chrome connection failed')); });
+    let id = 0;
+    const errors: string[] = [];
+    const replies = new Map<number, (value: unknown) => void>();
+    socket.onmessage = event => {
+      const msg = JSON.parse(String(event.data));
+      if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
+      if (msg.id) {
+        replies.get(msg.id)?.(msg.result);
+        replies.delete(msg.id);
+      }
+    };
+    function send(method: string, params = {}) {
+      return new Promise<unknown>(resolve => {
+        replies.set(++id, resolve);
+        socket.send(JSON.stringify({ id, method, params }));
+      });
+    }
+    async function check(expression: string) {
+      const reply = await send('Runtime.evaluate', { expression, returnByValue: true }) as { result: { value: unknown }; exceptionDetails?: unknown };
+      if (reply.exceptionDetails) throw new Error(JSON.stringify(reply.exceptionDetails));
+      return reply.result.value;
+    }
+    async function until(expression: string) {
+      for (let n = 0; n < 180; n++) {
+        if (errors.length) throw new Error(errors.join('\n'));
+        if (await check(expression)) return;
+        await delay(100);
+      }
+      throw new Error('Scene did not become ready: ' + expression + ' active=' + await check('window.__game?.scene.getScenes(true).map(s=>s.sys.settings.key)'));
+    }
+    await send('Runtime.enable');
+    await send('Page.navigate', { url: server.resolvedUrls!.local[0] });
+    await until("window.__game?.scene.isActive('Menu')");
+    await check('window.sm = window.__game.scene; window.tx = window.__game.textures; true');
+    expect(await check("tx.exists('art-bell') && tx.exists('piece-wk') && tx.exists('illustration-crew-heads')")).toBe(true);
+    let prev = 'Menu';
+    for (const key of ['Cabin', 'Shop', 'Cabin', 'MapPuzzle', 'Machine', 'Shipyard', 'Galley', 'Crew', 'Feelings', 'Snake', 'Parcel', 'Jam', 'Anchor', 'Logbook', 'Cabins', 'Torpedo', 'Range', 'Race', 'Flight', 'Menu']) {
+      await check(`sm.getScene('${prev}').scene.start('${key}'); true`);
+      await until(`sm.isActive('${key}') && sm.getScene('${key}').children.length > 2`);
+      await delay(120);
+      if (key === 'Shop') {
+        await until("sm.getScene('Shop').mode === 'shelf' && sm.getScene('Shop').shelfLayer.length > 0");
+        await check("sm.getScene('Shop').tabs[1].emit('pointerup'); true");
+        expect(await check("sm.getScene('Shop').shelf")).toBe('cabin');
+      }
+      if (key === 'Cabin') expect(await check("tx.exists('illustration-captain-cabin') && sm.getScene('Cabin').spots.length > 10")).toBe(true);
+      if (key === 'Crew') {
+        expect(await check(`['seed','tea','cargo','storm'].every(s => [0,1,2].every(i => {
+          const card = sm.getScene('Crew').frame(s, i, -500, -500);
+          const found = card.list.some(o => o.texture?.key === 'illustration-story-cards' && o.frame.name === s + '-' + i);
+          card.destroy();
+          return found;
+        }))`)).toBe(true);
+      }
+      if (key === 'Feelings') expect(await check("tx.exists('fe-general-proud') && tx.exists('fe-strelka-calm')")).toBe(true);
+      if (key === 'MapPuzzle') expect(await check("tx.exists('illustration-parchment')")).toBe(true);
+      if (key === 'Race' || key === 'Range') expect(await check(`window.__game.registry.get('sheet-ready-${key === 'Race' ? 'road' : 'toy'}-atlas')`)).toBe(true);
+      expect(errors).toEqual([]);
+      prev = key;
+    }
+  } finally {
+    ws?.close();
+    if (chrome.pid && chrome.exitCode === null) {
+      const done = once(chrome, 'exit');
+      chrome.kill();
+      await done;
+    }
+    await server.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+}, 120000);

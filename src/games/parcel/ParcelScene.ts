@@ -6,7 +6,7 @@ import { voice } from '../../core/audio';
 import { english, ENGLISH, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { levelLog, levelNote, longestStreak, nextLevelSmart } from '../../core/smartLevel';
 import { recordWord } from '../../core/wordLog';
-import { button, COLORS, FONT, H, W } from '../../scenes/ui';
+import { button, COLORS, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
 import {
@@ -99,6 +99,7 @@ export class ParcelScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Готовим посылки');
     const base = import.meta.env.BASE_URL;
     for (const id of [...ROUTE_VEHICLES, 'package', 'hut', 'cactus', 'fir', 'mountain', 'cloud']) {
       if (!this.textures.exists(`parcel-${id}`)) this.load.image(`parcel-${id}`, `${base}parcel/${id}.webp`);

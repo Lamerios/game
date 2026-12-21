@@ -1,3 +1,4 @@
+import { queuePicture, installSheet } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { startRun, type Run } from '../../core/analytics';
@@ -8,7 +9,7 @@ import { numberTier, recordNumber } from '../../core/numberTier';
 import { english, ENGLISH, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import content from '../../../content/phrases.json';
 import type { GameState } from '../../game-state';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { mulberry32, pick, shuffle, type Rng } from '../common/rng';
 import { COLORS, numberOf, PICTURES } from '../snake/logic';
@@ -238,6 +239,8 @@ export class RaceScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Готовимся к старту');
+    queuePicture(this, 'road-atlas');
     const base = `${import.meta.env.BASE_URL}snake/`;
     for (const w of PICTURES) if (!this.textures.exists(`snake-${w.id}`)) this.load.image(`snake-${w.id}`, `${base}${w.id}.webp`);
     const svgs: Record<string, string> = {
@@ -264,6 +267,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   create() {
+    installSheet(this, 'road-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     if (this.sky) {
       const saved = readStore<unknown>(SKY_STORE_KEY, null);

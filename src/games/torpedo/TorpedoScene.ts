@@ -8,7 +8,7 @@ import { COLORS as WORD_COLORS, levelForStage, PICTURES, upToLevel, byLevel } fr
 import { english, ENGLISH, join, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { planWords, recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { showProgress } from '../common/progressUi';
 import { mulberry32, type Rng } from '../common/rng';
@@ -85,13 +85,14 @@ export class TorpedoScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Загружаем трюм');
     const tex = (key: string, s: string, w: number, h: number) => {
       if (!this.textures.exists(key)) this.load.svg(key, toUri(s), { width: w, height: h });
     };
     tex('tp-bg', TORP_BG, 1280, 720);
     tex('tp-sub', SUB_SVG, 1280, 200);
     tex('tp-torpedo', TORPEDO_SVG, 56, 170);
-    tex('tp-crate', CRATE_SVG, 64, 64);
+    if (!this.textures.exists('crate')) tex('tp-crate', CRATE_SVG, 64, 64);
     tex('tp-cloud', svg(240, 140, cloud(120, 80, 1)), 240, 140);
     tex('tp-wave-far', waveStrip('#3f9ccc', '#d8f3ff'), 512, 64);
     tex('tp-wave-mid', waveStrip('#2a7fb0', '#e8f8ff'), 512, 64);
@@ -520,7 +521,7 @@ export class TorpedoScene extends Phaser.Scene {
       const size = 40;
       const cx = vx < 0 ? 62 : -62;
       rows.forEach((n, r) => {
-        for (let i = 0; i < n; i++) parts.push(this.add.image(cx + (i - (n - 1) / 2) * size, -52 - r * (size - 4), 'tp-crate').setDisplaySize(size, size));
+        for (let i = 0; i < n; i++) parts.push(this.add.image(cx + (i - (n - 1) / 2) * size, -52 - r * (size - 4), this.textures.exists('crate') ? 'crate' : 'tp-crate').setDisplaySize(size, size));
       });
     }
     return this.add.container(0, 0, parts);
@@ -648,7 +649,7 @@ export class TorpedoScene extends Phaser.Scene {
     this.ghost?.setVisible(false);
     // The cargo comes up in a little float crate.
     const f = t.boats[t.answer]!;
-    const icon = t.kind === 'cargo' ? `snake-${f.cargo}` : t.kind === 'color' ? `tp-boat-${f.color}` : 'tp-crate';
+    const icon = t.kind === 'cargo' ? `snake-${f.cargo}` : t.kind === 'color' ? `tp-boat-${f.color}` : this.textures.exists('crate') ? 'crate' : 'tp-crate';
     const crate = this.keep(this.add.container(b.x, y, [
       this.add.circle(0, 0, 46, 0xffffff).setStrokeStyle(5, hexNum(paintOf(f.color))),
       this.add.image(0, t.kind === 'color' ? 6 : 0, icon).setDisplaySize(t.kind === 'color' ? 70 : 62, t.kind === 'color' ? 61 : 62),

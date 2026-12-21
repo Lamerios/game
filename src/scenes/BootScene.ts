@@ -1,3 +1,4 @@
+import { installSheet, queuePicture } from '../art/sheets';
 import Phaser from 'phaser';
 import { preloadArt } from '../art/load';
 import { activateRichArt } from '../art/rich';
@@ -22,10 +23,13 @@ export class BootScene extends Phaser.Scene {
     this.add.rectangle(W / 2, H / 2, 600, 24).setStrokeStyle(4, 0xffffff);
     this.load.on('progress', (v: number) => bar.setSize(600 * v, 24));
     preloadArt(this);
+    queuePicture(this, 'voyage-atlas');
+    queuePicture(this, 'crew-heads');
   }
 
   async create() {
     activateRichArt(this);
+    installSheet(this, 'voyage-atlas');
     // Newest progress from the family's other devices first (waits a few seconds at most, offline it skips).
     const [state] = await Promise.all([startSync().then(() => GameState.load()), voice.init()]);
     this.registry.set('state', state);

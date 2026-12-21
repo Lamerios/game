@@ -1,3 +1,4 @@
+import { queuePicture } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -6,7 +7,7 @@ import { startRun, type Run } from '../../core/analytics';
 import { voice } from '../../core/audio';
 import { english, ENGLISH, join, phrase, type Utterance } from '../../core/phrases';
 import { recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
 import { preloadWordPictures } from '../snake/SnakeScene';
@@ -41,6 +42,8 @@ export class GalleyScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Накрываем на стол');
+    queuePicture(this, 'galley');
     preloadWordPictures(this, FOODS);
   }
 
@@ -67,7 +70,8 @@ export class GalleyScene extends Phaser.Scene {
   }
 
   private drawGalley() {
-    const modern = richBackdrop(this, 'art-workshop', W, H);
+    const kitchen = richBackdrop(this, 'illustration-galley', W, H);
+    const modern = kitchen ?? richBackdrop(this, 'art-workshop', W, H);
     if (!modern) this.add.rectangle(W / 2, H / 2, W, H, 0xf4d58d);
     const g = this.add.graphics();
     // Wooden wall, shelves, a porthole.
@@ -75,8 +79,8 @@ export class GalleyScene extends Phaser.Scene {
     g.lineStyle(3, 0x7a4a24);
     if (!modern) for (let y = 60; y < 420; y += 60) g.lineBetween(0, y, W, y);
     if (!modern) g.fillStyle(0x8ecae6).fillCircle(1100, 170, 70).lineStyle(14, 0xffc94a).strokeCircle(1100, 170, 70);
-    g.fillStyle(0x7a4a24).fillRect(0, 420, W, 300);
-    g.fillStyle(0x5c3317).fillRect(0, 420, W, 16);
+    if (!kitchen) g.fillStyle(0x7a4a24).fillRect(0, 420, W, 300);
+    if (!kitchen) g.fillStyle(0x5c3317).fillRect(0, 420, W, 16);
     this.add.image(110, 330, 'char-kettle').setDisplaySize(170, 170);
     this.add.text(40, 40, `Камбуз · уровень ${this.level}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', stroke: '#3d2b1f', strokeThickness: 6 }).setOrigin(0, 0.5);
   }

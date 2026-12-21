@@ -117,6 +117,9 @@ export class JamScene extends Phaser.Scene {
     const ey = BY + EXIT_ROW * CELL;
     g.fillStyle(0x48cae4).fillRect(BX + N * CELL, ey, 40, CELL);
     g.fillStyle(0x0096c7).fillRect(BX + N * CELL + 26, ey - 60, 120, CELL + 120);
+    if (this.textures.exists('art-ring')) {
+      this.add.image(BX + N * CELL + 92, ey + CELL / 2, 'art-ring').setDisplaySize(106, 106);
+    }
     this.add.text(BX + N * CELL + 92, ey + CELL / 2, '➜', { fontFamily: FONT, fontSize: '64px', color: '#ffd166' }).setOrigin(0.5);
     this.add.text(BX + N * CELL + 92, ey - 30, 'Выход', { fontFamily: FONT, fontSize: '24px', color: '#fff' }).setOrigin(0.5);
   }
@@ -175,7 +178,15 @@ export class JamScene extends Phaser.Scene {
     };
     hull(0, 0x2b2d42);
     hull(5, color);
-    hull(18, 0xf1faee);
+    hull(11, 0xffffff);
+    hull(14, color);
+    hull(18, 0xe7bb81);
+    // Planked deck, aligned to the permitted direction of travel.
+    g.lineStyle(2, 0x965329, 0.45);
+    for (const offset of [-10, 0, 10]) {
+      if (b.dir === 'h') g.lineBetween(-w / 2 + 20, offset, w / 2 - 36, offset);
+      else g.lineBetween(offset, -h / 2 + 36, offset, h / 2 - 20);
+    }
     if (i === 0) {
       // The yacht: a mast and a sail.
       g.fillStyle(0xffd166).fillTriangle(-34, -24, -34, 24, 22, 0);
@@ -183,7 +194,12 @@ export class JamScene extends Phaser.Scene {
     } else {
       for (let k = 0; k < b.len; k++) {
         const c = (k - (b.len - 1) / 2) * CELL;
-        g.fillStyle(0x6c4a2f).fillCircle(b.dir === 'h' ? c : 0, b.dir === 'v' ? c : 0, 10);
+        const x = b.dir === 'h' ? c : 0;
+        const y = b.dir === 'v' ? c : 0;
+        g.fillStyle(0x875220).fillCircle(x, y, 13);
+        g.fillStyle(0xffdf88).fillCircle(x, y, 11);
+        g.fillStyle(0x15445b).fillCircle(x, y, 8);
+        g.fillStyle(0x9fe7fc).fillCircle(x - 2, y - 3, 3);
       }
     }
     const box = this.keep(this.add.container(p.x, p.y, [g]).setSize(w, h).setInteractive({ useHandCursor: true, draggable: true }));

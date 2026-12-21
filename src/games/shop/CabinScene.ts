@@ -1,3 +1,4 @@
+import { queuePicture } from '../../art/sheets';
 import Phaser from 'phaser';
 import { track } from '../../core/analytics';
 import { voice } from '../../core/audio';
@@ -38,6 +39,26 @@ function writeSeen(ids: string[]) {
   }
 }
 
+// Surfaces in the painted cabin. Preserve the original places for offline SVG fallback.
+const CABIN_PLACES: Record<string, Slot> = {
+  sailboat: { x: 221, y: 165, floor: 207, size: 83 },
+  trophy: { x: 322, y: 165, floor: 207, size: 82 },
+  robot: { x: 220, y: 255, floor: 288, size: 68 },
+  camera: { x: 321, y: 255, floor: 288, size: 67 },
+  teapot: { x: 222, y: 338, floor: 369, size: 65 },
+  box: { x: 321, y: 338, floor: 369, size: 65 },
+  globe: { x: 475, y: 293, floor: 342, size: 100 },
+  compass: { x: 576, y: 309, floor: 342, size: 64 },
+  ruler: { x: 666, y: 324, floor: 342, size: 74, angle: -13 },
+  notebook: { x: 754, y: 309, floor: 342, size: 69, angle: 6 },
+  diamond: { x: 846, y: 314, floor: 342, size: 57 },
+  swords: { x: 1030, y: 157, size: 110 },
+  key: { x: 1036, y: 265, size: 60, angle: 20 },
+  dragon: { x: 66, y: 229, floor: 269, size: 80 },
+  teddy: { x: 1173, y: 336, floor: 383, size: 95 },
+  kite: { x: 1191, y: 175, size: 120, angle: 8 },
+};
+
 interface Spot {
   it: Item;
   slot: Slot;
@@ -76,6 +97,7 @@ export class CabinScene extends Phaser.Scene {
   }
 
   preload() {
+    queuePicture(this, 'captain-cabin');
     loadingHint(this, 'Открываем каюту');
     if (!this.textures.exists('cabin-bg')) this.load.svg('cabin-bg', toUri(CABIN_BG), { width: W, height: H });
     if (!this.textures.exists('cabin-lamp')) this.load.svg('cabin-lamp', toUri(LAMP), { scale: 2 });
@@ -93,7 +115,7 @@ export class CabinScene extends Phaser.Scene {
     this.leaving = false;
     this.save = loadShop();
 
-    this.add.image(W / 2, H / 2, 'cabin-bg').setDisplaySize(W, H);
+    this.add.image(W / 2, H / 2, this.textures.exists('illustration-captain-cabin') ? 'illustration-captain-cabin' : 'cabin-bg').setDisplaySize(W, H);
     this.drawLamp();
     this.drawRumb();
     for (const it of THINGS) this.spots.push(this.drawThing(it));
@@ -199,7 +221,7 @@ export class CabinScene extends Phaser.Scene {
   }
 
   private drawThing(it: Item): Spot {
-    const slot = SLOTS[it.id]!;
+    const slot = (this.textures.exists('illustration-captain-cabin') && CABIN_PLACES[it.id]) || SLOTS[it.id]!;
     const level = levelOf(this.save, it.id);
     const owned = level > 0;
     const c = this.add.container(slot.x, slot.y).setDepth(slot.y / 10 + 10);

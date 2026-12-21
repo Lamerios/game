@@ -107,6 +107,14 @@ export class ChessScene extends MiniGameScene {
         const cell = this.add.rectangle(x, y, CELL, CELL, color).setOrigin(0).setInteractive();
         cell.on('pointerup', () => this.tap(s));
         this.layer.add(cell);
+        const bevel = this.add.graphics({ x, y });
+        bevel.lineStyle(2, 0xfff4cf, 0.45).lineBetween(1, 1, CELL - 1, 1);
+        bevel.lineStyle(2, 0x36200e, 0.25).lineBetween(1, CELL - 1, CELL - 1, CELL - 1);
+        for (let n = 0; n < 5; n++) {
+          const offset = 5 + ((f * 17 + r * 7 + n * 13) % (CELL - 10));
+          bevel.lineStyle(1, 0x66380a, 0.09).lineBetween(3, offset, CELL - 3, offset + 2);
+        }
+        this.layer.add(bevel);
         if (marks.includes(s)) this.layer.add(this.add.circle(x + CELL / 2, y + CELL / 2, 12, 0x2a9d8f, 0.8));
         const p = this.board.get(s);
         if (p) {

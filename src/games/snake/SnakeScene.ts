@@ -10,7 +10,7 @@ import { goHome } from '../common/home';
 import { english, ENGLISH, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import type { GameState } from '../../game-state';
 import { firstTries, loadStats } from '../../core/wordStats';
-import { button, COLORS, FONT, H, W } from '../../scenes/ui';
+import { button, COLORS, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { mulberry32, shuffle, type Rng } from '../common/rng';
 import {
   COLORS as PAINTS, DIRS, distractors, itemsForRound, moveSnake, numberOf, OPPOSITE, placeItems, planGame, planRules, planSounds, WORDS, wordById,
@@ -154,6 +154,7 @@ export class SnakeScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Готовим поляну');
     preloadWordPictures(this, WORDS.map((w) => w.id));
   }
 
@@ -668,6 +669,10 @@ export class SnakeScene extends Phaser.Scene {
       }
       pts.forEach((p, i) => g.fillStyle(color).fillCircle(p.x, p.y, (i === 0 ? CELL * 0.46 : r(i)) + extra));
     }
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i]!;
+      g.fillStyle(0xffffff, 0.2).fillEllipse(p.x - r(i) * 0.23, p.y - r(i) * 0.45, r(i) * 1.08, r(i) * 0.43);
+    }
     // Back pattern.
     for (let i = 1; i < pts.length - 1; i += 2) g.fillStyle(this.skin.id === 'rainbow' ? RAINBOW[((i - 1) / 2) % RAINBOW.length]! : this.skin.pattern).fillCircle(pts[i]!.x, pts[i]!.y, r(i) * 0.45);
     // Head: darker, eyes look where it goes, tongue flicks now and then.
@@ -679,7 +684,8 @@ export class SnakeScene extends Phaser.Scene {
       const ex = h.x + d.x * 8 + side.x * 13 * s;
       const ey = h.y + d.y * 8 + side.y * 13 * s;
       g.fillStyle(0xffffff).fillCircle(ex, ey, 10);
-      g.fillStyle(0x1b263b).fillCircle(ex + d.x * 4, ey + d.y * 4, 5);
+      g.fillStyle(0x1b263b).fillCircle(ex + d.x * 4, ey + d.y * 4, 6);
+      g.fillStyle(0xffffff).fillCircle(ex + d.x * 4 - 2, ey + d.y * 4 - 2, 2);
     }
     if (this.time.now % 1800 < 350) {
       const tx = h.x + d.x * 30;

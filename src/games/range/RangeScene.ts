@@ -1,3 +1,4 @@
+import { queuePicture, installSheet } from '../../art/sheets';
 import Phaser from 'phaser';
 import { richBackdrop } from '../../art/rich';
 import { showProgress } from '../common/progressUi';
@@ -6,7 +7,7 @@ import { voice } from '../../core/audio';
 import { english, ENGLISH, join, phrase, type PhraseId, type Utterance } from '../../core/phrases';
 import { levelLog, levelNote, nextLevelSmart, statsFromRun } from '../../core/smartLevel';
 import { recordWord } from '../../core/wordLog';
-import { button, FONT, H, W } from '../../scenes/ui';
+import { button, FONT, H, W, loadingHint } from '../../scenes/ui';
 import { goHome } from '../common/home';
 import { mulberry32, type Rng } from '../common/rng';
 import { preloadWordPictures } from '../snake/SnakeScene';
@@ -74,6 +75,8 @@ export class RangeScene extends Phaser.Scene {
   }
 
   preload() {
+    loadingHint(this, 'Открываем тир');
+    queuePicture(this, 'toy-atlas');
     preloadWordPictures(this, RANGE_WORDS);
     for (const w of WEAPONS) {
       if (!this.textures.exists(`range-w-${w.id}`)) this.load.svg(`range-w-${w.id}`, toUri(weaponSvg(w.id)), { width: 200, height: 120 });
@@ -83,6 +86,7 @@ export class RangeScene extends Phaser.Scene {
   }
 
   create() {
+    installSheet(this, 'toy-atlas');
     this.rng = mulberry32(Date.now() & 0xffffffff);
     try {
       this.save = readSave(localStorage.getItem(SAVE_KEY));
