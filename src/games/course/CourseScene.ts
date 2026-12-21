@@ -33,7 +33,7 @@ export class CourseScene extends MiniGameScene {
     super('Course');
   }
 
-  protected override bubbleWidth = 250;
+  protected override bubbleWidth = 220;
 
   protected itemId() {
     return this.map.itemId;
@@ -77,8 +77,11 @@ export class CourseScene extends MiniGameScene {
     const px = GX + m.w * CELL + 50;
     if (!this.debug) {
       (['F', 'L', 'R'] as Cmd[]).forEach((c, i) => {
-        const b = button(this, px + 50 + i * 112, GY + 40, ARROW[c], () => this.add_(c), { w: 100, h: 96 });
-        b.add(this.add.text(0, 36, WORD[c], { fontFamily: FONT, fontSize: '18px', color: '#ffffff' }).setOrigin(0.5));
+        const b = button(this, px + 55 + i * 124, GY + 40, ARROW[c], () => this.add_(c), { w: 110, h: 104 });
+        b.setData('courseCommand', c);
+        // Reserve separate lines for the arrow and the English word inside the frame.
+        (b.list[1] as Phaser.GameObjects.Text).setY(-19).setFontSize(40);
+        b.add(this.add.text(0, 24, WORD[c], { fontFamily: FONT, fontSize: '20px', color: '#ffffff', stroke: '#18364c', strokeThickness: 2 }).setOrigin(0.5));
       });
     }
     if (this.debug) {
@@ -87,12 +90,12 @@ export class CourseScene extends MiniGameScene {
         .setOrigin(0, 0);
     } else if (m.allowRepeat) {
       this.add
-        .text(px, GY + 110, 'Нажми на стрелку в курсе, чтобы повторить её ×2, ×3…', { fontFamily: FONT, fontSize: '22px', color: '#e9c46a', wordWrap: { width: 330 } })
+        .text(px, GY + 110, 'Нажми на стрелку в курсе, чтобы повторить её ×2, ×3…', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', stroke: '#0b2233', strokeThickness: 3, wordWrap: { width: 380 } })
         .setOrigin(0, 0);
     }
-    this.strip = this.add.container(px, GY + 230);
-    if (!this.debug) button(this, px + 110, H - 70, 'Стереть', () => this.clearProgram(), { w: 220, h: 80, color: 0x6c757d });
-    button(this, px + 350, H - 70, 'В путь!', () => void this.go(), { w: 260, h: 80, color: COLORS.leaf });
+    this.strip = this.add.container(px, GY + 245);
+    if (!this.debug) button(this, px + 95, H - 70, 'Стереть', () => this.clearProgram(), { w: 190, h: 80, color: 0x6c757d }).setData('courseAction', 'clear');
+    button(this, px + 305, H - 70, 'В путь!', () => void this.go(), { w: 190, h: 80, color: COLORS.leaf }).setData('courseAction', 'go');
     this.renderStrip();
     this.addParrot();
     this.say(this.instruction());
@@ -125,9 +128,9 @@ export class CourseScene extends MiniGameScene {
       const y = Math.floor(i / 4) * 100;
       const color = i === bad ? 0x9b2226 : i === active ? COLORS.leaf : COLORS.wood;
       const tile = this.add.rectangle(x, y, 84, 84, color).setOrigin(0).setStrokeStyle(4, 0x5c3317);
-      const t = this.add.text(x + 42, y + 42, ARROW[b.cmd], { fontFamily: FONT, fontSize: '48px', color: '#ffffff' }).setOrigin(0.5);
+      const t = this.add.text(x + 42, y + (b.times > 1 ? 55 : 42), ARROW[b.cmd], { fontFamily: FONT, fontSize: b.times > 1 ? '36px' : '48px', color: '#ffffff' }).setOrigin(0.5);
       const items: Phaser.GameObjects.GameObject[] = [tile, t];
-      if (b.times > 1) items.push(this.add.text(x + 80, y + 4, `×${b.times}`, { fontFamily: FONT, fontSize: '26px', color: '#fcbf49' }).setOrigin(1, 0));
+      if (b.times > 1) items.push(this.add.text(x + 77, y + 5, `×${b.times}`, { fontFamily: FONT, fontSize: '20px', color: '#fcbf49' }).setOrigin(1, 0));
       tile.setInteractive({ useHandCursor: true }).on('pointerup', () => {
         if (this.locked || this.running) return;
         if (this.debug) {
