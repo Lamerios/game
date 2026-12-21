@@ -46,7 +46,7 @@ jobs:
         id: needs
         run: npx tsx tools/tts.ts --needs | tee -a "$GITHUB_OUTPUT"
         env:
-          TTS_MAX_UNITS: ${{ github.ref == 'refs/heads/codex/livetts-migration' && '1978' || '2000' }}
+          TTS_MAX_UNITS: ${{ github.ref == 'refs/heads/codex/bolt-lab' && '40' || github.ref == 'refs/heads/codex/livetts-migration' && '1978' || '2000' }}
       - name: Check key
         id: key
         run: |
@@ -74,7 +74,7 @@ jobs:
         if: steps.key.outputs.ok == 'true'
         env:
           YANDEX_SPEECHKIT_API_KEY: ${{ secrets.YANDEX_SPEECHKIT_API_KEY }}
-          TTS_MAX_UNITS: ${{ github.ref == 'refs/heads/codex/livetts-migration' && '1978' || '2000' }}
+          TTS_MAX_UNITS: ${{ github.ref == 'refs/heads/codex/bolt-lab' && '40' || github.ref == 'refs/heads/codex/livetts-migration' && '1978' || '2000' }}
       - name: Verify complete voice manifest
         if: steps.generate.outcome == 'success'
         run: npx tsx tools/tts.ts --verify

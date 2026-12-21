@@ -535,7 +535,7 @@ function liquidStage(sc: Phaser.Scene, gfx: (x?: number, y?: number) => G, mode:
       },
     };
   }
-  // holes: a bottle with three holes; the lowest squirts farthest
+  // holes: a bottle with three holes; compare speeds over the same time interval
   const g = gfx(640, 470);
   g.fillStyle(WATER, 0.85).fillRect(-57, -230, 114, 230);
   g.lineStyle(5, 0xffffff, 0.9).strokeRect(-60, -240, 120, 240);
@@ -551,12 +551,12 @@ function liquidStage(sc: Phaser.Scene, gfx: (x?: number, y?: number) => G, mode:
         duration: 1600,
         onUpdate: () => {
           jets.clear().lineStyle(8, WATER);
-          hs.forEach((h, i) => {
-            const reach = (80 + i * 150) * o.t; // deeper hole → stronger jet
+          hs.forEach((h) => {
+            const reach = 2 * Math.sqrt((230 - h) * 50) * o.t; // deeper hole → stronger jet
             jets.beginPath().moveTo(62, -h);
             for (let k = 1; k <= 12; k++) {
               const x = (reach * k) / 12;
-              const fall = h * (x / Math.max(1, 80 + i * 150)) ** 2;
+              const fall = x * x / (4 * (230 - h));
               jets.lineTo(62 + x, -h + fall);
             }
             jets.strokePath();
@@ -699,7 +699,7 @@ export async function mechanicTasks(host: Host, run: number, add: Add, progress:
   return host.alive(run);
 }
 
-async function one(host: Host, run: number, add: Add, pz: Puzzle, first: boolean): Promise<{ ok: boolean; ms: number } | undefined> {
+export async function one(host: Pick<Host, 'scene' | 'alive' | 'talk' | 'ru' | 'wait' | 'beep'>, run: number, add: Add, pz: Puzzle, first?: boolean): Promise<{ ok: boolean; ms: number } | undefined> {
   const sc = host.scene;
   const stage: Phaser.GameObjects.GameObject[] = [];
   const st: Add = (g) => {
@@ -747,13 +747,16 @@ async function one(host: Host, run: number, add: Add, pz: Puzzle, first: boolean
   const off = () => sc.input.keyboard?.off('keydown', onKey);
 
   if (first && !(await host.talk(host.ru('raccoon.race.mech.intro')))) return off(), undefined;
-  if (!first && !(await host.talk(host.ru('raccoon.race.mech.next')))) return off(), undefined;
+  if (first === false && !(await host.talk(host.ru('raccoon.race.mech.next')))) return off(), undefined;
   if (!(await host.talk(host.ru(pz.q)))) return off(), undefined;
   const t0 = sc.time.now;
   ready = true;
+  const cancel = () => picked(-1);
+  sc.events.once('shutdown', cancel);
   const i = await choice;
+  sc.events.off('shutdown', cancel);
   off();
-  if (!host.alive(run)) return undefined;
+  if (i < 0 || !host.alive(run)) return undefined;
   const ms = Math.round(sc.time.now - t0);
   const ok = i === pz.answer;
   cards[i]!.mark(ok ? 0x38b000 : 0xf77f00);

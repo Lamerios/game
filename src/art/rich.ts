@@ -33,6 +33,7 @@ export const RICH_EXTRA: Record<string, string> = {
   'art-ocean': 'ocean.webp',
   'art-lagoon': 'lagoon.webp',
   'art-icon-voyage': 'icon-voyage.webp',
+  'art-icon-lab': 'raccoon.webp',
   'art-icon-jam': 'icon-jam.webp',
   'art-icon-machine': 'icon-machine.webp',
   'art-icon-cabins': 'icon-cabins.webp',
