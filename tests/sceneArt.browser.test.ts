@@ -143,7 +143,9 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     }
     async function tap(x:number,y:number, endX=x,endY=y) {
       await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await touchPoint(x,y)]});
+      await delay(80);
       if(x!==endX||y!==endY) await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[await touchPoint(endX,endY)]});
+      await delay(80);
       await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await delay(100);
     }
@@ -152,7 +154,7 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     const stations=['Подъёмник','Балансир','Шестерёнки','Качели','Горки','На воде','Магнит','Ключ','Колёса','Блок','Жидкости','Насосная'];
     for(let i=0;i<stations.length;i++){
       await tap(430+i%3*317,232+Math.floor(i/3)*125);
-      await until("sm.getScene('Lab').run != null");
+      await until(`sm.getScene('Lab').run != null && sm.getScene('Lab').children.list.some(o=>o.text===${JSON.stringify(stations[i])})`);
       expect(await check(`sm.getScene('Lab').children.list.some(o=>o.text===${JSON.stringify(stations[i])})`)).toBe(true);
       await tap(1150,48);
       await until(hub);
