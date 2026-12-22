@@ -1,6 +1,6 @@
 /**
  * Full screen on phones and tablets: a small button at the bottom of the screen,
- * and the first tap on a touch screen asks for full screen by itself. Where the
+ * entered only with an explicit tap so game controls cannot trigger a resize. Where the
  * browser has no Fullscreen API (iPhone Safari), the button stays hidden and the
  * game can be added to the home screen instead (manifest + apple meta in index.html).
  */
@@ -46,11 +46,5 @@ export function setupFullscreen() {
   document.addEventListener('fullscreenchange', sync);
   document.addEventListener('webkitfullscreenchange', sync);
   sync();
-  // On a touch screen, the first tap anywhere goes full screen.
-  if (matchMedia('(pointer: coarse)').matches) {
-    const first = () => {
-      if (!isFullscreen()) void enterFullscreen();
-    };
-    document.addEventListener('pointerup', first, { once: true });
-  }
+
 }

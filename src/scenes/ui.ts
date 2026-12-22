@@ -1,5 +1,21 @@
 import type Phaser from 'phaser';
 
+/** Activate only a completed tap on the same target. A swipe or release over
+ * another button must never start a task. Keep the hit area stationary. */
+export function onTap(target: Phaser.GameObjects.GameObject, action: () => void) {
+  let start: { id: number; x: number; y: number } | undefined;
+  target.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    if (p) start = { id: p.id, x: p.x, y: p.y };
+  });
+  target.on('pointerout', () => { start = undefined; });
+  target.on('pointerup', (p?: Phaser.Input.Pointer) => {
+    const down = start;
+    start = undefined;
+    // Programmatic activation is used by the accessibility/test harness.
+    if (!p || (down && down.id === p.id && Math.hypot(p.x - down.x, p.y - down.y) <= 24 && p.getDistance() <= 24)) action();
+  });
+}
+
 export const W = 1280;
 export const H = 720;
 export const FONT = 'Nunito, "Trebuchet MS", Arial, sans-serif';
@@ -39,12 +55,7 @@ export function button(
   const c = scene.add.container(x, y, [bg, text, trim]).setSize(w, h).setInteractive({ useHandCursor: true });
   // Back on a gamepad or TV remote presses this one.
   if (/^(Домой|Назад|Выход)$/.test(label.trim())) c.setData('padBack', true);
-  c.on('pointerdown', () => c.setScale(0.96));
-  c.on('pointerout', () => c.setScale(1));
-  c.on('pointerup', () => {
-    c.setScale(1);
-    onClick();
-  });
+  onTap(c, onClick);
   return c;
 }
 

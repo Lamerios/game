@@ -64,6 +64,13 @@ const game = new Phaser.Game({
 startOffline({ canReloadNow: () => game.scene.isActive('Menu') && !document.querySelector('.pd') });
 
 setupFullscreen();
+// Mobile browser chrome and rotation can move the letterboxed canvas without
+// changing the game resolution. Refresh its real DOM bounds, not just its size.
+const refreshBounds = () => requestAnimationFrame(() => game.scale.updateBounds());
+window.addEventListener('resize', refreshBounds);
+window.visualViewport?.addEventListener('resize', refreshBounds);
+window.visualViewport?.addEventListener('scroll', refreshBounds);
+screen.orientation?.addEventListener('change', refreshBounds);
 // Gamepad (USB or Bluetooth, e.g. a laptop on a projector) and TV remote, for every scene.
 setupPadControls(game);
 
