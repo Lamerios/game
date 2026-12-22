@@ -7,12 +7,11 @@ export function onTap(target: Phaser.GameObjects.GameObject, action: () => void)
   target.on('pointerdown', (p: Phaser.Input.Pointer) => {
     if (p) start = { id: p.id, x: p.x, y: p.y };
   });
-  target.on('pointerout', () => { start = undefined; });
   target.on('pointerup', (p?: Phaser.Input.Pointer) => {
     const down = start;
     start = undefined;
     // Programmatic activation is used by the accessibility/test harness.
-    if (!p || (down && down.id === p.id && Math.hypot(p.x - down.x, p.y - down.y) <= 24 && p.getDistance() <= 24)) action();
+    if (!p || (down && down.id === p.id && Math.hypot(p.x - down.x, p.y - down.y) <= 24 && p.event?.type !== 'touchcancel')) action();
   });
 }
 
