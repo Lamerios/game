@@ -117,6 +117,22 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
       }else await click(1150,48);
       await until(hub);
     }
+    // Play one complete wheel experiment, then inspect every other variant.
+    for(let n=0;n<4;n++){
+      await check("localStorage.setItem('lab-step-wheels','"+n+"');true");
+      await click(430+2*317,232+2*125); // wheels: index 8
+      await until("sm.getScene('Lab').children.list.some(o=>o.getData?.('wheelLaunch'))");
+      if(n===0){
+        await click(145,612); // default build is too short
+        await delay(2000);
+        expect(await check("sm.getScene('Lab').run != null")).toBe(true);
+        await click(670,612); // 2 turns with medium wheels
+        await click(145,612);
+        await until("sm.getScene('Lab').run == null");
+        await click(440,613);
+      }else await click(1150,48);
+      await until(hub);
+    }
     // Real touch input at a landscape phone resolution, including a cross-card swipe.
     await send('Emulation.setDeviceMetricsOverride', {width:844,height:390,deviceScaleFactor:2,mobile:true});
     await send('Emulation.setTouchEmulationEnabled', {enabled:true,maxTouchPoints:1});

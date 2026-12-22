@@ -8,6 +8,7 @@ import { beep } from '../common/beep';
 import { makePuzzle, KINDS, type MechKind } from '../race/mechanic';
 import { one } from '../race/mechanicStage';
 import { queuePicture, installSheet } from '../../art/sheets';
+import { wheelBench } from './wheelBench';
 import { pumpBench } from './pumpBench';
 import { lift, areas, loads, weights, tilt } from './model';
 
@@ -107,6 +108,7 @@ export class LabScene extends Phaser.Scene {
     const n=step(s);
     if(s==='lift'||s==='balance') this.build(s,n);
     else if(s==='pump') this.pump(n);
+    else if(s==='wheels') this.wheels(n);
     else void this.experiment(s,n);
   }
   private finish(s:Station,n:number,ok:boolean) {
@@ -127,10 +129,22 @@ export class LabScene extends Phaser.Scene {
       answer:(correct,chosen)=>run.answer({item:'pump-'+n%4,correct,chosen,skill:'pump',level:n%4+1}),
       finish:()=>this.finish('pump',n,true)});
   }
+  private wheels(n:number) {
+    const id=this.frame(names.wheels,false);
+    this.add.image(140,365,'char-raccoon').setDisplaySize(205,205);
+    const level=n%4;
+    const run=this.run=startRun('lab',{station:'wheels',level:level+1});
+    run.ask('wheel-build-'+level);
+    wheelBench({scene:this,level,alive:()=>id===this.epoch,
+      caption:s=>this.caption.setText(s),
+      explain:k=>voice.say(phrase(('raccoon.race.mech.wheels.'+k+'.why') as PhraseId)),
+      answer:(correct,chosen)=>run.answer({item:'wheel-build-'+level,correct,chosen,skill:'wheels',level:level+1}),
+      finish:()=>this.finish('wheels',n,true)});
+  }
   private async experiment(s:MechKind,n:number) {
     const id=this.frame(names[s],false);
-    const count=s==='pulley'?1:s==='wheels'?2:3;
-    const level=s==='liquid'?[1,2,2,3][n%4]!:1+n%count;
+    const count=s==='pulley'?1:3;
+    const level=s==='liquid'?[1,1,2,3][n%4]!:1+n%count;
     const p=makePuzzle(s,level,Math.random,s==='liquid'?(['conserve','vessels','oil','holes'] as const)[n%4]:undefined);
     this.add.image(215,399,'char-raccoon').setDisplaySize(262,262);
     if(this.textures.exists('lab-'+s)) this.add.image(215,218,'lab-'+s).setDisplaySize(94,94);

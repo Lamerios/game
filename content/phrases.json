@@ -1,6 +1,14 @@
 {
   "$comment": "Every spoken line. '+' marks the stressed vowel for SpeechKit and is hidden on screen; every word of two or more syllables needs one (or ё). Slots: {n} — number in nominative, {n:gen} — genitive, {n:fem} — feminine (одна, две), {t:text} — free text stressed from \"stress\", {l:letter} — a letter by its name from \"letters\". Run `npm run tts` after editing.",
   "phrases": {
+    "raccoon.race.mech.wheels.distance.q": "Колёса двух маш+инок поверн+утся р+овно од+ин раз. Как+ая у+едет д+альше?",
+    "raccoon.race.mech.wheels.distance.why": "За од+ин обор+от больш+ое колес+о прох+одит б+олее дл+инный путь.",
+    "raccoon.race.mech.wheels.axle.q": "Как+ая маш+инка по+едет р+овно, без прыжк+ов? Посмотр+и, где ось кол+еса.",
+    "raccoon.race.mech.wheels.axle.why": "Когд+а ось в ц+ентре кол+еса, маш+инка не подпр+ыгивает на р+овной дор+оге.",
+    "raccoon.race.mech.wheels.turns.q": "Две маш+инки про+едут один+аковый путь. Чь+и колёса сд+елают б+ольше обор+отов?",
+    "raccoon.race.mech.wheels.turns.why": "М+аленькое колес+о за обор+от прох+одит м+еньший путь. По+этому обор+отов н+ужно б+ольше.",
+    "raccoon.race.mech.wheels.bridge.q": "Как+ая маш+инка про+едет под н+изким мост+ом?",
+    "raccoon.race.mech.wheels.bridge.why": "М+аленькие колёса д+ержат к+узов н+иже. По+этому маш+инка помещ+ается под мост+ом.",
     "raccoon.lab.pump": "Нап+олни шлюз до зелёной черт+ы. Поверн+и кл+апаны так, чт+обы вод+а шла из б+ака в шлюз. Соедин+и тр+убы и кач+ай!",
     "raccoon.lab.inlet": "Вод+а не м+ожет войт+и в нас+ос. Поверн+и вх+одный кл+апан.",
     "raccoon.lab.outlet": "Вод+а не м+ожет в+ыйти из нас+оса. Поверн+и выходн+ой кл+апан.",
