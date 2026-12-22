@@ -133,6 +133,33 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
       }else await click(1150,48);
       await until(hub);
     }
+    // Real touch input at a landscape phone resolution, including a cross-card swipe.
+    await send('Emulation.setDeviceMetricsOverride', {width:844,height:390,deviceScaleFactor:2,mobile:true});
+    await send('Emulation.setTouchEmulationEnabled', {enabled:true,maxTouchPoints:1});
+    await delay(600);
+    async function touchPoint(x:number,y:number) {
+      return await check(`(()=>{const r=window.__game.canvas.getBoundingClientRect();
+        return {x:r.left+r.width*${x}/1280,y:r.top+r.height*${y}/720};})()`) as {x:number;y:number};
+    }
+    async function tap(x:number,y:number, endX=x,endY=y) {
+      await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await touchPoint(x,y)]});
+      if(x!==endX||y!==endY) await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[await touchPoint(endX,endY)]});
+      await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await delay(100);
+    }
+    await tap(430,232,747,232);
+    expect(await check(hub)).toBe(true);
+    const stations=['Подъёмник','Балансир','Шестерёнки','Качели','Горки','На воде','Магнит','Ключ','Колёса','Блок','Жидкости','Насосная'];
+    for(let i=0;i<stations.length;i++){
+      await tap(430+i%3*317,232+Math.floor(i/3)*125);
+      await until("sm.getScene('Lab').run != null");
+      expect(await check(`sm.getScene('Lab').children.list.some(o=>o.text===${JSON.stringify(stations[i])})`)).toBe(true);
+      await tap(1150,48);
+      await until(hub);
+    }
+    await send('Emulation.setTouchEmulationEnabled',{enabled:false});
+    await send('Emulation.clearDeviceMetricsOverride');
+    await delay(500);
     await click(1150,48);
     await until("sm.isActive('Menu') && sm.getScene('Menu').ready");
     expect(errors).toEqual([]);
@@ -320,4 +347,4 @@ it.skipIf(!browser)('loads illustrated scenes, opens shelves, and returns to the
     await server.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
-}, 210000);
+}, 150000);

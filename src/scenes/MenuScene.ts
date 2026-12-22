@@ -22,7 +22,7 @@ import { balanceOf, goalOf, loadPrizes, loadShop } from '../core/shop';
 import { RETURN_TO } from '../games/common/home';
 import { readWordLog } from '../core/wordLog';
 import { WARMUP_POOL } from './DailyScene';
-import { button, FONT, H, W } from './ui';
+import { button, onTap, FONT, H, W } from './ui';
 
 const OPENED_KEY = 'menu-opened';
 /** Tile size and the distance between tile centres in the carousel. */
@@ -124,7 +124,7 @@ export class MenuScene extends Phaser.Scene {
   private resting = false;
   private weekId?: string;
   private weekHave = 0;
-  private drag?: { x: number; pos: number; moved: boolean; from: number };
+  private drag?: { id: number; x: number; y: number; pos: number; moved: boolean; from: number; tile: number };
   private lastWheel = 0;
 
   constructor() {
@@ -168,7 +168,8 @@ export class MenuScene extends Phaser.Scene {
     const pbg = this.add.graphics();
     pbg.fillStyle(0x0b2233, 0.6).fillRoundedRect(-100, -22, 200, 44, 22);
     parent.add([pbg, this.add.text(0, 0, 'Для родителей', { fontFamily: FONT, fontSize: '21px', color: '#ffffff' }).setOrigin(0.5)]);
-    parent.setSize(200, 44).setInteractive({ useHandCursor: true }).on('pointerup', () => openParentGate(this, state));
+    parent.setSize(200, 44).setInteractive({ useHandCursor: true });
+    onTap(parent, () => openParentGate(this, state));
 
     title.setScale(Math.min(1, 620 / title.width));
     if (this.registry.get('menu-unlocked')) {
@@ -474,7 +475,7 @@ export class MenuScene extends Phaser.Scene {
     barrel.lineStyle(4, 0x3d2210).lineBetween(-44, -12, 44, -12).lineBetween(-44, 22, 44, 22);
     const rumb = this.add.image(74, 600, this.navigatorKey()).setDisplaySize(120, 120).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: rumb, y: 590, angle: 4, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.easeInOut' });
-    rumb.on('pointerup', () => {
+    onTap(rumb, () => {
       const tip = this.games.find((g) => g.id === this.tipId);
       const i = tip ? this.games.indexOf(tip) : -1;
       if (i >= 0) this.focusTo(i, false);
@@ -541,7 +542,7 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     if (total > seen) this.starsFlyIn(seen, total);
     const hit = this.add.rectangle(x, y - 2, 200, 64, 0, 0).setInteractive({ useHandCursor: true });
-    hit.on('pointerup', () => this.openShop('stars'));
+    onTap(hit, () => this.openShop('stars'));
 
     const goal = goalOf(shop, total, loadPrizes());
     const sy = y + 70;
@@ -556,7 +557,7 @@ export class MenuScene extends Phaser.Scene {
     const label = goal ? (goal.missing ? `🐷 Лавка · ещё ${goal.missing}` : '🐷 Лавка · хватает!') : '🛒 Лавка';
     btn.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: goal ? '21px' : '26px', color: '#14365a', fontStyle: 'bold' }).setOrigin(0.5)]);
     btn.setSize(206, 54).setInteractive({ useHandCursor: true });
-    btn.on('pointerup', () => this.openShop('button'));
+    onTap(btn, () => this.openShop('button'));
     if (ready) this.tweens.add({ targets: btn, scale: 1.08, yoyo: true, repeat: -1, duration: 520 });
 
     // The captain's cabin: the things bought, each opens its game.
@@ -568,7 +569,7 @@ export class MenuScene extends Phaser.Scene {
     cg.lineStyle(4, 0xffd166).strokeRoundedRect(-100, -26, 200, 52, 26);
     cab.add([cg, this.add.text(0, 0, '🛏 Моя каюта', { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5)]);
     cab.setSize(208, 60).setInteractive({ useHandCursor: true });
-    cab.on('pointerup', () => this.openCabin());
+    onTap(cab, () => this.openCabin());
   }
 
   private openCabin() {
@@ -772,12 +773,7 @@ export class MenuScene extends Phaser.Scene {
       g.fillStyle(0x14365a).fillTriangle(-10 * go, -18, -10 * go, 18, 16 * go, 0);
       g.lineStyle(6, 0x14365a).strokeTriangle(-10 * go, -18, -10 * go, 18, 16 * go, 0);
       const c = this.add.container(go < 0 ? 54 : W - 54, CY, [g]).setSize(96, 96).setDepth(30).setInteractive({ useHandCursor: true });
-      c.on('pointerdown', () => c.setScale(0.9));
-      c.on('pointerout', () => c.setScale(1));
-      c.on('pointerup', () => {
-        c.setScale(1);
-        this.step(go);
-      });
+      onTap(c, () => this.step(go));
       this.arrows.push(c);
     }
   }
@@ -787,12 +783,19 @@ export class MenuScene extends Phaser.Scene {
     const gap = Math.min(26, 560 / Math.max(1, n));
     for (let i = 0; i < n; i++) {
       const d = this.add.circle(W / 2 - ((n - 1) * gap) / 2 + i * gap, 132, 7, 0xffffff, 0.55).setStrokeStyle(2, 0x14365a, 0.6).setDepth(20);
-      d.setInteractive({ useHandCursor: true }).on('pointerup', () => this.focusTo(i));
+      d.setInteractive({ useHandCursor: true });
+      onTap(d, () => this.focusTo(i));
       this.dots.push(d);
     }
   }
 
   // ---------- input ----------
+
+  private tileAt(x: number, y: number) {
+    return this.tiles.findIndex(({box}) => box.visible &&
+      Math.abs(x - box.x) <= TILE_W * box.scaleX / 2 &&
+      Math.abs(y - box.y) <= TILE_H * box.scaleY / 2);
+  }
 
   private bindInput() {
     // One hit area over the row: a swipe scrolls, a tap picks a tile.
@@ -800,19 +803,21 @@ export class MenuScene extends Phaser.Scene {
     zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.leaving) return;
       this.tweens.killTweensOf(this.scroll);
-      this.drag = { x: p.x, pos: this.scroll.pos, moved: false, from: this.focus };
+      this.drag = { id: p.id, x: p.x, y: p.y, pos: this.scroll.pos, moved: false, from: this.focus, tile: this.tileAt(p.x,p.y) };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const d = this.drag;
-      if (!d || !p.isDown) return;
+      if (!d || d.id !== p.id || !p.isDown) return;
       const dx = p.x - d.x;
-      if (Math.abs(dx) > DRAG_PX) d.moved = true;
+      if (Math.hypot(dx, p.y-d.y) > DRAG_PX) d.moved = true;
       if (d.moved) this.scroll.pos = Phaser.Math.Clamp(d.pos - dx / STEP, -0.4, this.tiles.length - 0.6);
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       const d = this.drag;
+      if (!d || d.id !== p.id) return;
       this.drag = undefined;
-      if (!d || this.leaving) return;
+      if (this.leaving) return;
+      d.moved ||= Math.hypot(p.x-d.x, p.y-d.y) > DRAG_PX;
       if (d.moved) {
         const dx = p.x - d.x;
         let to = Math.round(this.scroll.pos);
@@ -822,8 +827,8 @@ export class MenuScene extends Phaser.Scene {
         if (to === d.from) this.focusTo(to, false);
         return;
       }
-      const i = Math.round(this.scroll.pos + (p.x - W / 2) / STEP);
-      if (i < 0 || i >= this.tiles.length) return;
+      const i = this.tileAt(p.x,p.y);
+      if (i < 0 || i !== d.tile) return;
       if (i === this.focus && Math.abs(this.scroll.pos - i) < 0.3) {
         this.open(this.tiles[i]!.game, 'tap');
         return;
@@ -880,7 +885,7 @@ export class MenuScene extends Phaser.Scene {
     const t = this.add.text(15, 0, 'Играть!', { fontFamily: FONT, fontSize: '56px', color: '#5a3200', fontStyle: 'bold' }).setOrigin(0.5);
     const c = this.add.container(x, y, [g, t]).setSize(400, 112).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: c, scale: 1.06, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
-    c.on('pointerup', onClick);
+    onTap(c, onClick);
     // Enter / Space (keyboard, gamepad, TV remote) presses it too.
     const key = (e: KeyboardEvent) => {
       if (!c.active || (e.key !== 'Enter' && e.key !== ' ')) return;
